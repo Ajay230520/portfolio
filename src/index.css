@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary-color: #00f2fe;
+  --primary-glow: rgba(0, 242, 254, 0.4);
+  --primary-bg-tint: rgba(0, 242, 254, 0.05);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --card-bg: rgba(7, 11, 14, 0.75);
+}
+
+[data-theme="cyber"] {
+  --primary-color: #05d5aa;
+  --primary-glow: rgba(5, 213, 170, 0.4);
+  --primary-bg-tint: rgba(5, 213, 170, 0.05);
+}
+
+[data-theme="solar"] {
+  --primary-color: #fbbf24;
+  --primary-glow: rgba(251, 191, 36, 0.4);
+  --primary-bg-tint: rgba(251, 191, 36, 0.05);
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: #040608;
+  color: #f1f5f9;
+  font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Custom futuristic scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #040608;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #172230;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary-color);
+}
+
+/* Glassmorphism utility */
+.glass-panel {
+  background: rgba(7, 11, 14, 0.68);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-panel-glow {
+  background: rgba(7, 11, 14, 0.75);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.glow-border {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 15px var(--primary-glow);
+}
+
+/* Cyber cut corner clip paths */
+.cyber-cut {
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+
+.cyber-tag {
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+}
+
+/* Dynamic text selection */
+::selection {
+  background: var(--primary-color);
+  color: #030507;
+}
