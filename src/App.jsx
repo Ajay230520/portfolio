@@ -130,7 +130,7 @@ export default function App() {
   useGSAP(() => {
     const q=gsap.utils.selector(root);
     const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const speed=reduce?.45:1;
+    const speed=reduce ? 0.45 : 1;
     gsap.set(q(".boot-line"),{autoAlpha:0,y:10});
     gsap.set(q(".boot-progress"),{scaleX:0,transformOrigin:"left center"});
     gsap.set(q(".hero-copy > *"),{autoAlpha:0,y:28});
@@ -139,10 +139,10 @@ export default function App() {
       .to(q(".boot-line"),{autoAlpha:1,y:0,stagger:.13*speed,duration:.28*speed,ease:"power2.out"})
       .to(q(".boot-progress"),{scaleX:1,duration:.5*speed,ease:"power3.inOut"},"<")
       .to(q(".boot-terminal"),{scale:.94,autoAlpha:0,duration:.35*speed,ease:"power2.in"},"+=.2")
-      .to(q(".boot-top"),{yPercent:-100,duration:reduce?.45:1,ease:"expo.inOut"},"-=.05")
-      .to(q(".boot-bottom"),{yPercent:100,duration:reduce?.45:1,ease:"expo.inOut"},"<")
+      .to(q(".boot-top"),{yPercent:-100,duration:reduce ? 0.45 : 1,ease:"expo.inOut"},"-=.05")
+      .to(q(".boot-bottom"),{yPercent:100,duration:reduce ? 0.45 : 1,ease:"expo.inOut"},"<")
       .set(q(".boot-screen"),{display:"none"})
-      .to(particleMotion.current,{assemble:1,duration:reduce?.6:2.4,ease:"expo.out"},"-=.75")
+      .to(particleMotion.current,{assemble:1,duration:reduce ? 0.6 : 2.4,ease:"expo.out"},"-=.75")
       .to(particleMotion.current,{wave:()=>Math.hypot(particleMotion.current.width,particleMotion.current.height),duration:1.5*speed,ease:"power1.in"},"-=.4")
       .set(particleMotion.current,{wave:-1})
       .to(q(".hero-copy > *"),{autoAlpha:1,y:0,stagger:.1*speed,duration:.6*speed,ease:"power3.out"},"-=.25")
@@ -161,7 +161,7 @@ export default function App() {
   useGSAP(() => {
     const q=gsap.utils.selector(root);
     const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const speed=reduce?.4:1;
+    const speed=reduce ? 0.4 : 1;
     const mm=gsap.matchMedia();
     mm.add("(min-width: 1px)",()=>{
       // Hero: scroll scrubs the assembled particle name apart.
@@ -206,7 +206,7 @@ export default function App() {
         const work=gsap.timeline({scrollTrigger:{trigger:q(".work-section")[0],start:"top top+=8",end:reduce?"+=80%":()=>"+="+cards.length*68+"%",scrub:1,pin:!reduce,anticipatePin:1,invalidateOnRefresh:true}});
         work.from(q(".section-heading-row"),{autoAlpha:0,y:25,duration:.3},0);
         cards.forEach((card,i)=>{
-          const at=i===0?.18:i*.92;
+          const at=i===0 ? 0.18 : i*0.92;
           if(i>0){
             work.to(card,{yPercent:0,rotationX:0,duration:.75,ease:"power2.out"},at)
               .to(cards.slice(0,i),{scale:(j)=>1-(i-j)*.045,yPercent:(j)=>-(i-j)*4,duration:.75,ease:"power2.out"},at);
