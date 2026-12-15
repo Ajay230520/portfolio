@@ -4,10 +4,8 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
-import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
-import { TextPlugin } from "gsap/TextPlugin";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, ScrambleTextPlugin, TextPlugin);
+gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
 gsap.config({ nullTargetWarn: false });
 
 const USER = "Ajay230520";
@@ -128,6 +126,19 @@ export default function App() {
     return byName.length?byName:PROJECTS;
   },[repos]);
 
+  // Fail open: never leave visitors behind the intro curtain if an animation fails.
+  useEffect(() => {
+    const fallback = window.setTimeout(() => {
+      const screen = document.querySelector(".boot-screen");
+      if (screen) screen.style.display = "none";
+      document.querySelectorAll(".hero-copy > *").forEach((el) => {
+        el.style.opacity = "1";
+        el.style.visibility = "visible";
+      });
+    }, 4800);
+    return () => window.clearTimeout(fallback);
+  }, []);
+
   // Reference-inspired terminal intro: the curtain opens, then the particle name assembles.
   useGSAP(() => {
     const q=gsap.utils.selector(root);
@@ -138,10 +149,10 @@ export default function App() {
     gsap.set(q(".hero-copy > *"),{autoAlpha:0,y:28});
     const intro=gsap.timeline({delay:.25});
     intro.fromTo(q(".typed-command"),{autoAlpha:0},{autoAlpha:1,duration:.3*speed})
-      .to(q(".typed-command"),{text:{value:"build my portfolio from github.com/"+USER},duration:1.05*speed,ease:"none"},"<")
+      .to({progress:0},{progress:1,duration:1.05*speed,ease:"none",onUpdate:function(){const command="build my portfolio from github.com/"+USER;const target=q(".typed-command")[0];if(target)target.textContent=command.slice(0,Math.ceil(command.length*this.targets()[0].progress));}},"<")
       .to(q(".boot-line"),{autoAlpha:1,y:0,stagger:.13*speed,duration:.28*speed,ease:"power2.out"})
-      .to(q(".boot-message"),{scrambleText:{text:(i,el)=>el.textContent,chars:"lowerCase",speed:1.2},duration:.42*speed,stagger:.08*speed},"<")
-      .to(q(".boot-status"),{text:"done",duration:.12*speed,stagger:.08*speed},"<+=.2")
+      .fromTo(q(".boot-message"),{opacity:.35},{opacity:1,duration:.42*speed,stagger:.08*speed},"<")
+      .to(q(".boot-status"),{opacity:0,duration:.08*speed,stagger:.08*speed,onComplete:()=>q(".boot-status").forEach(el=>{el.textContent="done";el.style.opacity="1";})},"<+=.2")
       .to(q(".boot-progress"),{scaleX:1,duration:.5*speed,ease:"power3.inOut"},"<")
       .to(q(".boot-terminal"),{scale:.94,autoAlpha:0,duration:.35*speed,ease:"power2.in"},"+=.2")
       .to(q(".boot-top"),{yPercent:-100,duration:reduce ? 0.45 : 1,ease:"expo.inOut"},"-=.05")
