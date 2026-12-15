@@ -153,7 +153,16 @@ function ProjectArtwork({index}) {
 
 function ProjectCard({project,index,repoData}) {
   const actual=repoData?.find(r=>r.name.toLowerCase()===project.repo.toLowerCase());
-  return <article className={"project-card accent-"+index}>
+  const handlePointerMove = event => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty("--pointer-x", (event.clientX - rect.left) + "px");
+    event.currentTarget.style.setProperty("--pointer-y", (event.clientY - rect.top) + "px");
+  };
+  const handlePointerLeave = event => {
+    event.currentTarget.style.removeProperty("--pointer-x");
+    event.currentTarget.style.removeProperty("--pointer-y");
+  };
+  return <article className={"project-card accent-"+index} onPointerMove={handlePointerMove} onPointerLeave={handlePointerLeave}>
     <div className="project-meta"><span>{String(index+1).padStart(2,"0")} / 06</span><span>{actual?.language||project.category}</span></div>
     <ProjectArtwork index={index}/>
     <div className="project-copy">
@@ -185,30 +194,24 @@ export default function App() {
   useGSAP(() => {
     const q = gsap.utils.selector(root);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
-      gsap.set(q(".boot-screen"), { autoAlpha: 0, pointerEvents: "none" });
-      gsap.set(q(".hero-copy > *"), { autoAlpha: 1, y: 0 });
-      setHeroActive(1);
-      return;
-    }
-
+    const speed = reduce ? 0.32 : 1;
     gsap.set(q(".boot-line"), { autoAlpha: 0, y: 10 });
     gsap.set(q(".boot-progress"), { scaleX: 0, transformOrigin: "left center" });
     gsap.set(q(".hero-copy > *"), { autoAlpha: 0, y: 28 });
 
     const intro = gsap.timeline();
     intro
-      .fromTo(q(".typed-command"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35 })
-      .to(q(".boot-line"), { autoAlpha: 1, y: 0, stagger: 0.16, duration: 0.3, ease: "power2.out" })
-      .to(q(".boot-progress"), { scaleX: 1, duration: 0.55, ease: "power3.inOut" }, "<")
+      .fromTo(q(".typed-command"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35 * speed })
+      .to(q(".boot-line"), { autoAlpha: 1, y: 0, stagger: 0.16 * speed, duration: 0.3 * speed, ease: "power2.out" })
+      .to(q(".boot-progress"), { scaleX: 1, duration: 0.55 * speed, ease: "power3.inOut" }, "<")
       .to(q(".boot-screen"), {
-        autoAlpha: 0, duration: 0.55, delay: 0.25,
+        autoAlpha: 0, duration: 0.55 * speed, delay: 0.25 * speed,
         onComplete: () => setHeroActive(1)
       })
       .to(q(".hero-copy > *"), {
-        autoAlpha: 1, y: 0, stagger: 0.11, duration: 0.65, ease: "power3.out"
+        autoAlpha: 1, y: 0, stagger: 0.11 * speed, duration: 0.65 * speed, ease: "power3.out"
       }, "-=0.1");
-    gsap.to(q(".aurora-blob"), {
+    if (!reduce) gsap.to(q(".aurora-blob"), {
       x: 38, y: 28, scale: 1.12, duration: 8, repeat: -1,
       yoyo: true, ease: "sine.inOut", stagger: 1.1
     });
@@ -218,21 +221,22 @@ export default function App() {
   // Scroll animations are re-created when repository data changes, without
   // touching the intro overlay above.
   useGSAP(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const speed = reduce ? 0.35 : 1;
     const q = gsap.utils.selector(root);
     const mm = gsap.matchMedia();
-    mm.add("(min-width: 1px) and (prefers-reduced-motion: no-preference)", () => {
+    mm.add("(min-width: 1px)", () => {
       gsap.utils.toArray(q(".split-heading")).forEach(el => {
         const split = SplitText.create(el, { type: "words", mask: "words", wordsClass: "split-word" });
         gsap.from(split.words, {
-          yPercent: 110, stagger: 0.055, duration: 0.8, ease: "power4.out",
+          yPercent: reduce ? 0 : 110, stagger: 0.055 * speed, duration: 0.8 * speed, ease: "power4.out",
           scrollTrigger: { trigger: el, start: "top 84%", once: true }
         });
       });
       gsap.utils.toArray(q(".reveal, .project-card")).forEach((el, i) => {
         gsap.from(el, {
-          y: 55, rotateX: el.classList.contains("project-card") ? 5 : 0,
-          autoAlpha: 0, duration: 0.85, delay: (i % 2) * 0.06,
+          y: reduce ? 10 : 55, rotateX: reduce ? 0 : (el.classList.contains("project-card") ? 5 : 0),
+          duration: 0.85 * speed, delay: (i % 2) * 0.06 * speed,
           ease: "power3.out", scrollTrigger: { trigger: el, start: "top 88%", once: true }
         });
       });
@@ -240,26 +244,27 @@ export default function App() {
         const end = Number(el.dataset.value) || 0;
         const counter = { value: 0 };
         gsap.to(counter, {
-          value: end, duration: 1.35, ease: "power2.out",
+          value: end, duration: 1.35 * speed, ease: "power2.out",
           scrollTrigger: { trigger: el, start: "top 90%", once: true },
           onUpdate: () => { el.textContent = Math.round(counter.value).toLocaleString("en-IN"); }
         });
       });
       gsap.utils.toArray(q(".language-bar-fill")).forEach(el => {
         gsap.fromTo(el, { scaleX: 0 }, {
-          scaleX: 1, duration: 1.05, ease: "power3.out",
+          scaleX: 1, duration: 1.05 * speed, ease: "power3.out",
           scrollTrigger: { trigger: el, start: "top 92%", once: true }
         });
       });
       const title = q(".contact-title");
       if (title.length) gsap.from(title, {
-        y: 70, autoAlpha: 0, duration: 0.9, ease: "power4.out",
+        y: reduce ? 8 : 70, duration: 0.9 * speed, ease: "power4.out",
         scrollTrigger: { trigger: title[0], start: "top 80%", once: true }
       });
-      gsap.to(q(".status-pulse"), {
+      if (!reduce) gsap.to(q(".status-pulse"), {
         boxShadow: "0 0 0 10px #c6ff3d00", duration: 1.5,
         repeat: -1, ease: "power1.out"
       });
+      ScrollTrigger.refresh();
     });
     return () => mm.revert();
   }, { scope: root, dependencies: [loading], revertOnUpdate: true });
