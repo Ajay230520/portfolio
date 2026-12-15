@@ -116,6 +116,8 @@ function ProjectCard({project,index,repoData}) {
 
 export default function App() {
   const root=useRef(null);
+  const particleCanvas=useRef(null);
+  const particleMotion=useRef({assemble:0,explode:0,wave:-1,list:[],width:0,height:0});
   const {loading,profile,repos,languages,error}=usePortfolioData();
   const [mobileMenu,setMobileMenu]=useState(false);
   const sortedRepos=useMemo(()=>[...repos].sort((a,b)=>b.stargazers_count-a.stargazers_count),[repos]);
@@ -124,91 +126,211 @@ export default function App() {
     return byName.length?byName:PROJECTS;
   },[repos]);
 
-  // Keep the intro independent from GitHub loading: data refreshes must never
-  // revert or restart the full-screen intro timeline.
+  // Reference-inspired terminal intro: the curtain opens, then the particle name assembles.
   useGSAP(() => {
-    const q = gsap.utils.selector(root);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const speed = reduce ? 0.32 : 1;
-    gsap.set(q(".boot-line"), { autoAlpha: 0, y: 10 });
-    gsap.set(q(".boot-progress"), { scaleX: 0, transformOrigin: "left center" });
-    gsap.set(q(".hero-copy > *"), { autoAlpha: 0, y: 28 });
-    gsap.set(q(".hero-name"), { autoAlpha: 0, y: 45, filter: "blur(14px)", scale: 0.96 });
+    const q=gsap.utils.selector(root);
+    const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const speed=reduce?.45:1;
+    gsap.set(q(".boot-line"),{autoAlpha:0,y:10});
+    gsap.set(q(".boot-progress"),{scaleX:0,transformOrigin:"left center"});
+    gsap.set(q(".hero-copy > *"),{autoAlpha:0,y:28});
+    const intro=gsap.timeline({delay:.25});
+    intro.fromTo(q(".typed-command"),{autoAlpha:0},{autoAlpha:1,duration:.3*speed})
+      .to(q(".boot-line"),{autoAlpha:1,y:0,stagger:.13*speed,duration:.28*speed,ease:"power2.out"})
+      .to(q(".boot-progress"),{scaleX:1,duration:.5*speed,ease:"power3.inOut"},"<")
+      .to(q(".boot-terminal"),{scale:.94,autoAlpha:0,duration:.35*speed,ease:"power2.in"},"+=.2")
+      .to(q(".boot-top"),{yPercent:-100,duration:reduce?.45:1,ease:"expo.inOut"},"-=.05")
+      .to(q(".boot-bottom"),{yPercent:100,duration:reduce?.45:1,ease:"expo.inOut"},"<")
+      .set(q(".boot-screen"),{display:"none"})
+      .to(particleMotion.current,{assemble:1,duration:reduce?.6:2.4,ease:"expo.out"},"-=.75")
+      .to(particleMotion.current,{wave:()=>Math.hypot(particleMotion.current.width,particleMotion.current.height),duration:1.5*speed,ease:"power1.in"},"-=.4")
+      .set(particleMotion.current,{wave:-1})
+      .to(q(".hero-copy > *"),{autoAlpha:1,y:0,stagger:.1*speed,duration:.6*speed,ease:"power3.out"},"-=.25")
+      .from(q(".top-nav > *"),{autoAlpha:0,y:-14,stagger:.07,duration:.5*speed,ease:"power3.out"},"<");
+    q(".aurora-blob").forEach((blob,i)=>gsap.to(blob,{
+      x:()=>gsap.utils.random(-12,12)+"vw",y:()=>gsap.utils.random(-10,10)+"vh",
+      scale:()=>gsap.utils.random(.85,1.2),duration:7+i*2,repeat:-1,yoyo:true,
+      repeatRefresh:true,ease:"sine.inOut"
+    }));
+    gsap.to(q(".status-pulse"),{boxShadow:"0 0 0 10px #c6ff3d00",duration:1.4,repeat:-1,ease:"power1.out"});
+    return ()=>intro.kill();
+  },{scope:root});
 
-    const intro = gsap.timeline();
-    intro
-      .fromTo(q(".typed-command"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35 * speed })
-      .to(q(".boot-line"), { autoAlpha: 1, y: 0, stagger: 0.16 * speed, duration: 0.3 * speed, ease: "power2.out" })
-      .to(q(".boot-progress"), { scaleX: 1, duration: 0.55 * speed, ease: "power3.inOut" }, "<")
-      .to(q(".boot-screen"), {
-        autoAlpha: 0, duration: 0.55 * speed, delay: 0.25 * speed,
-      })
-      .fromTo(q(".hero-name"), { autoAlpha: 0, y: 45, filter: "blur(14px)", scale: 0.96 }, {
-        autoAlpha: 1, y: 0, filter: "blur(0px)", scale: 1, duration: 1.15 * speed, ease: "power4.out"
-      }, "-=0.15")
-      .to(q(".hero-copy > *"), {
-        autoAlpha: 1, y: 0, stagger: 0.11 * speed, duration: 0.65 * speed, ease: "power3.out"
-      }, "-=0.1");
-    gsap.to(q(".aurora-blob"), {
-      x: 38, y: 28, scale: 1.12, duration: reduce ? 14 : 8, repeat: -1,
-      yoyo: true, ease: "sine.inOut", stagger: 1.1
-    });
-    if (!reduce) gsap.to(q(".hero-name"), {
-      y: -9, duration: 3.2, delay: 2.4, repeat: -1, yoyo: true, ease: "sine.inOut"
-    });
-    return () => intro.kill();
-  }, { scope: root });
-
-  // Scroll animations are re-created when repository data changes, without
-  // touching the intro overlay above.
+  // Scroll choreography adapted from the reference: pinned scenes, velocity marquee,
+  // stacked projects, data counters and a magnetic contact action.
   useGSAP(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const speed = reduce ? 0.35 : 1;
-    const q = gsap.utils.selector(root);
-    const mm = gsap.matchMedia();
-    mm.add("(min-width: 1px)", () => {
-      gsap.utils.toArray(q(".split-heading")).forEach(el => {
-        const split = SplitText.create(el, { type: "words", mask: "words", wordsClass: "split-word" });
-        gsap.from(split.words, {
-          yPercent: reduce ? 0 : 110, stagger: 0.055 * speed, duration: 0.8 * speed, ease: "power4.out",
-          scrollTrigger: { trigger: el, start: "top 84%", once: true }
+    const q=gsap.utils.selector(root);
+    const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const speed=reduce?.4:1;
+    const mm=gsap.matchMedia();
+    mm.add("(min-width: 1px)",()=>{
+      // Hero: scroll scrubs the assembled particle name apart.
+      gsap.timeline({scrollTrigger:{trigger:q(".hero-section")[0],start:"top top",end:reduce?"+=35%":"+=115%",scrub:1,pin:!reduce,anticipatePin:1}})
+        .to(particleMotion.current,{explode:1,ease:"power2.in",duration:1},0)
+        .to(q(".hero-copy"),{autoAlpha:0,y:-45,duration:.35},0);
+
+      // Stats: pin briefly, count values and fill the activity grid in a wave.
+      const statEls=gsap.utils.toArray(q(".stat-number"));
+      const counters=statEls.map(el=>({el,to:Number(el.dataset.value)||0,value:0}));
+      const cells=gsap.utils.toArray(q(".activity-cell"));
+      const statsTl=gsap.timeline({defaults:{ease:"power3.out"},scrollTrigger:{
+        trigger:q(".stats-section")[0],start:"top top+=4",end:reduce?"+=40%":"+=95%",scrub:1,pin:!reduce,anticipatePin:1
+      }});
+      statsTl.from(q(".api-label"),{autoAlpha:0,y:18,duration:.25},0)
+        .from(q(".stats-heading"),{autoAlpha:0,y:45,duration:.35},0)
+        .from(q(".stat-block"),{autoAlpha:0,y:35,stagger:.08,duration:.35},.12)
+        .to(counters,{value:(i,o)=>o.to,duration:.9,stagger:.08,ease:"power2.out",
+          onUpdate:()=>counters.forEach(o=>o.el.textContent=Math.round(o.value).toLocaleString("en-IN"))},.2)
+        .from(q(".activity-panel"),{autoAlpha:0,y:35,duration:.35},.28)
+        .fromTo(cells,{scale:0,backgroundColor:"#16161d"},{scale:1,backgroundColor:(i,el)=>el.classList.contains("level-4")?"#c6ff3d":el.classList.contains("level-3")?"#91b530":el.classList.contains("level-2")?"#647b24":el.classList.contains("level-1")?"#38451d":"#20202a",
+          duration:.28,ease:"back.out(2)",stagger:{grid:"auto",from:"start",amount:.9}},.42);
+
+      // Marquee: direction and speed react to scroll velocity.
+      const row1=q(".marquee-forward > div"),row2=q(".marquee-reverse > div");
+      const loops=[gsap.to(row1,{xPercent:-50,duration:24,ease:"none",repeat:-1}),gsap.fromTo(row2,{xPercent:-50},{xPercent:0,duration:28,ease:"none",repeat:-1})];
+      const rows=q(".marquee-row");
+      const skew=rows.map(el=>gsap.quickTo(el,"skewX",{duration:.45,ease:"power3"}));
+      let settle;
+      const marqueeTrigger=ScrollTrigger.create({trigger:q(".marquee-section")[0],start:"top bottom",end:"bottom top",onUpdate(self){
+        const velocity=self.getVelocity(),boost=1+Math.min(Math.abs(velocity)/220,8);
+        loops.forEach(loop=>gsap.to(loop,{timeScale:boost*self.direction,duration:.2,overwrite:true}));
+        skew.forEach(fn=>fn(gsap.utils.clamp(-14,14,velocity/-150)));
+        settle?.kill();
+        settle=gsap.delayedCall(.22,()=>{skew.forEach(fn=>fn(0));loops.forEach(loop=>gsap.to(loop,{timeScale:self.direction,duration:.7,overwrite:true}));});
+      }});
+
+      // Work: the project cards become a scroll-controlled overlapping deck.
+      const cards=gsap.utils.toArray(q(".project-card"));
+      if(cards.length){
+        gsap.set(cards.slice(1),{yPercent:115,rotationX:-16,transformOrigin:"50% 100%"});
+        const work=gsap.timeline({scrollTrigger:{trigger:q(".work-section")[0],start:"top top+=8",end:reduce?"+=80%":()=>"+="+cards.length*68+"%",scrub:1,pin:!reduce,anticipatePin:1,invalidateOnRefresh:true}});
+        work.from(q(".section-heading-row"),{autoAlpha:0,y:25,duration:.3},0);
+        cards.forEach((card,i)=>{
+          const at=i===0?.18:i*.92;
+          if(i>0){
+            work.to(card,{yPercent:0,rotationX:0,duration:.75,ease:"power2.out"},at)
+              .to(cards.slice(0,i),{scale:(j)=>1-(i-j)*.045,yPercent:(j)=>-(i-j)*4,duration:.75,ease:"power2.out"},at);
+          }
+          const title=card.querySelector("h3");
+          if(title){
+            const split=SplitText.create(title,{type:"chars",mask:"chars"});
+            work.from(split.chars,{yPercent:110,stagger:.018,duration:.35,ease:"power3.out"},at+.2);
+          }
+          work.from(card.querySelectorAll(".project-meta,.project-category,p,.project-tags span,.project-foot"),{
+            autoAlpha:0,y:16,stagger:.035,duration:.3,ease:"power2.out"
+          },at+.25);
+          work.from(card.querySelectorAll(".art-ring,.art-symbol,.art-orbit-dot"),{
+            scale:.65,rotation:-18,stagger:.035,duration:.45,ease:"back.out(1.8)"
+          },at+.18);
+        });
+      }
+
+      // Skills: draw the donut and fill the language bars as they enter view.
+      const donut=q(".language-donut");
+      const segments=donut?Array.from(donut.querySelectorAll(".donut-segment")):[];
+      const circumference=2*Math.PI*82;
+      segments.forEach((circle,i)=>{
+        const dash=circle.getAttribute("stroke-dasharray")?.split(" ")[0]||circumference;
+        gsap.fromTo(circle,{strokeDasharray:`0 ${circumference}`,strokeDashoffset:0},{
+          strokeDasharray:`${dash} ${circumference}`,duration:.7,ease:"power2.out",
+          scrollTrigger:{trigger:donut,start:"top 78%",once:true,delay:i*.12}
         });
       });
-      gsap.utils.toArray(q(".reveal, .project-card")).forEach((el, i) => {
-        gsap.from(el, {
-          y: reduce ? 10 : 55, rotateX: reduce ? 0 : (el.classList.contains("project-card") ? 5 : 0),
-          duration: 0.85 * speed, delay: (i % 2) * 0.06 * speed,
-          ease: "power3.out", scrollTrigger: { trigger: el, start: "top 88%", once: true }
-        });
-      });
-      gsap.utils.toArray(q(".stat-number")).forEach(el => {
-        const end = Number(el.dataset.value) || 0;
-        const counter = { value: 0 };
-        gsap.to(counter, {
-          value: end, duration: 1.35 * speed, ease: "power2.out",
-          scrollTrigger: { trigger: el, start: "top 90%", once: true },
-          onUpdate: () => { el.textContent = Math.round(counter.value).toLocaleString("en-IN"); }
-        });
-      });
-      gsap.utils.toArray(q(".language-bar-fill")).forEach(el => {
-        gsap.fromTo(el, { scaleX: 0 }, {
-          scaleX: 1, duration: 1.05 * speed, ease: "power3.out",
-          scrollTrigger: { trigger: el, start: "top 92%", once: true }
-        });
-      });
-      const title = q(".contact-title");
-      if (title.length) gsap.from(title, {
-        y: reduce ? 8 : 70, duration: 0.9 * speed, ease: "power4.out",
-        scrollTrigger: { trigger: title[0], start: "top 80%", once: true }
-      });
-      if (!reduce) gsap.to(q(".status-pulse"), {
-        boxShadow: "0 0 0 10px #c6ff3d00", duration: 1.5,
-        repeat: -1, ease: "power1.out"
-      });
+      gsap.from(q(".language-bar-fill"),{scaleX:0,transformOrigin:"left center",duration:.9,stagger:.12,ease:"power3.out",
+        scrollTrigger:{trigger:q(".language-section")[0],start:"top 72%",once:true}});
+      gsap.from(q(".language-legend li"),{autoAlpha:0,x:-28,stagger:.1,duration:.4,ease:"power2.out",
+        scrollTrigger:{trigger:q(".language-section")[0],start:"top 72%",once:true}});
+
+      // About cards reveal with a slight 3D tilt.
+      gsap.utils.toArray(q(".education-card,.research-card")).forEach((el,i)=>gsap.from(el,{
+        y:45,rotationY:reduce?0:(i%2?8:-8),autoAlpha:0,duration:.75,delay:i*.08,ease:"power3.out",
+        scrollTrigger:{trigger:el,start:"top 88%",once:true}
+      }));
+
+      // Contact: flip each letter up; make the CTA magnetic on pointer devices.
+      const contact=q(".contact-title");
+      if(contact.length){
+        const split=SplitText.create(contact[0],{type:"chars",mask:"chars"});
+        gsap.from(split.chars,{rotationX:-100,yPercent:60,autoAlpha:0,transformOrigin:"50% 100%",stagger:.025,duration:.85,ease:"expo.out",
+          scrollTrigger:{trigger:q(".contact-section")[0],start:"top 60%",once:true}});
+      }
+      const button=q(".contact-button")[0];
+      if(button&&!reduce){
+        const moveX=gsap.quickTo(button,"x",{duration:.35,ease:"power3"});
+        const moveY=gsap.quickTo(button,"y",{duration:.35,ease:"power3"});
+        const onMove=e=>{const r=button.getBoundingClientRect();moveX((e.clientX-r.left-r.width/2)*.28);moveY((e.clientY-r.top-r.height/2)*.28);};
+        const onLeave=()=>{moveX(0);moveY(0);};
+        button.addEventListener("pointermove",onMove);button.addEventListener("pointerleave",onLeave);
+        return ()=>{button.removeEventListener("pointermove",onMove);button.removeEventListener("pointerleave",onLeave);mm.revert();marqueeTrigger.kill();settle?.kill();loops.forEach(loop=>loop.kill());};
+      }
       ScrollTrigger.refresh();
+      return ()=>{mm.revert();marqueeTrigger.kill();settle?.kill();loops.forEach(loop=>loop.kill());};
     });
-    return () => mm.revert();
-  }, { scope: root, dependencies: [loading], revertOnUpdate: true });
+    return ()=>mm.revert();
+  },{scope:root,dependencies:[loading],revertOnUpdate:true});
+
+
+  useEffect(() => {
+    const canvas = particleCanvas.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const P = particleMotion.current;
+    const pointer = {x:-9999,y:-9999};
+    let width=0,height=0,dpr=1,raf=0,resizeObserver;
+    const build = () => {
+      const rect=canvas.getBoundingClientRect();
+      width=rect.width;height=rect.height;dpr=Math.min(window.devicePixelRatio||1,2);
+      if(!width||!height) return;
+      canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      const off=document.createElement("canvas");off.width=Math.round(width*dpr);off.height=Math.round(height*dpr);
+      const o=off.getContext("2d");o.scale(dpr,dpr);o.fillStyle="#fff";o.textAlign="center";o.textBaseline="middle";
+      const portrait=width/height<0.8;
+      const rows=portrait?["Ajay","Muniya"]:["Ajay Muniya"];
+      let fontSize=portrait?Math.min(width*.27,height*.16):Math.min(width*.135,height*.27);
+      o.font=`700 ${fontSize}px "Space Grotesk",sans-serif`;
+      const widest=Math.max(...rows.map(t=>o.measureText(t).width));
+      if(widest>width*.92){fontSize*=width*.92/widest;o.font=`700 ${fontSize}px "Space Grotesk",sans-serif`;}
+      rows.forEach((t,i)=>o.fillText(t,width/2,height*.42+(i-(rows.length-1)/2)*fontSize*.95));
+      const pixels=o.getImageData(0,0,off.width,off.height).data;
+      const step=Math.max(3,Math.round(fontSize/34));
+      const old=P.list;P.list=[];
+      for(let y=0;y<off.height;y+=step*dpr) for(let x=0;x<off.width;x+=step*dpr){
+        if(pixels[(y*off.width+x)*4+3]<128) continue;
+        const angle=Math.random()*Math.PI*2,far=(.5+Math.random())*Math.max(width,height);
+        const prev=old[P.list.length],px=x/dpr,py=y/dpr;
+        P.list.push({hx:px,hy:py,x:prev?.x??Math.random()*width,y:prev?.y??Math.random()*height,vx:0,vy:0,
+          sx:width/2+Math.cos(angle)*far*.6,sy:height/2+Math.sin(angle)*far*.6,
+          ex:Math.cos(angle)*far,ey:Math.sin(angle)*far,size:step*.62,phase:Math.random()*6.28,
+          color:Math.min(2,Math.floor(px/width*3))});
+      }
+      P.width=width;P.height=height;
+    };
+    const draw = time => {
+      if(!P.width||!P.height){raf=requestAnimationFrame(draw);return;}
+      const t=time*.001,cx=P.width/2,cy=P.height*.42;
+      ctx.clearRect(0,0,P.width,P.height);
+      ctx.globalAlpha=Math.max(0,1-P.explode*.85);
+      for(const p of P.list){
+        const tx=p.sx+(p.hx-p.sx)*P.assemble+p.ex*P.explode+Math.sin(t*1.6+p.phase)*.7;
+        const ty=p.sy+(p.hy-p.sy)*P.assemble+p.ey*P.explode+Math.cos(t*1.3+p.phase)*.7;
+        p.vx+=(tx-p.x)*.075;p.vy+=(ty-p.y)*.075;
+        const dx=p.x-pointer.x,dy=p.y-pointer.y,d2=dx*dx+dy*dy;
+        if(d2<9000){const f=(1-d2/9000)*4,d=Math.sqrt(d2)||1;p.vx+=dx/d*f;p.vy+=dy/d*f;}
+        if(P.wave>0){const wx=p.x-cx,wy=p.y-cy,d=Math.hypot(wx,wy)||1,dist=Math.abs(d-P.wave);if(dist<70){const f=(1-dist/70)*3.2;p.vx+=wx/d*f;p.vy+=wy/d*f;}}
+        p.vx*=.8;p.vy*=.8;p.x+=p.vx;p.y+=p.vy;
+        const colors=["#8b6cff","#3de0ff","#c6ff3d"];ctx.fillStyle=colors[p.color];
+        const size=p.size*(1+P.explode*3.5);ctx.fillRect(p.x-size/2,p.y-size/2,size,size);
+      }
+      ctx.globalAlpha=1;raf=requestAnimationFrame(draw);
+    };
+    const onMove=e=>{const r=canvas.getBoundingClientRect();pointer.x=e.clientX-r.left;pointer.y=e.clientY-r.top;};
+    const onLeave=()=>{pointer.x=pointer.y=-9999;};
+    resizeObserver=new ResizeObserver(build);resizeObserver.observe(canvas);
+    canvas.addEventListener("pointermove",onMove);canvas.addEventListener("pointerleave",onLeave);
+    document.fonts.ready.then(build);build();raf=requestAnimationFrame(draw);
+    return ()=>{cancelAnimationFrame(raf);resizeObserver?.disconnect();canvas.removeEventListener("pointermove",onMove);canvas.removeEventListener("pointerleave",onLeave);};
+  },[]);
 
   const status=loading?"Reading public repositories":error?"GitHub API unavailable":"Public profile · Ahmedabad, India";
   const repoCount=profile?.public_repos ?? null;
@@ -244,7 +366,7 @@ export default function App() {
 
     <main>
       <section className="hero-section">
-        <div className="hero-name" aria-label="Ajay Muniya">Ajay Muniya</div>
+        <canvas ref={particleCanvas} className="particle-canvas" aria-label="Ajay Muniya"/>
         <div className="hero-copy">
           <div className="hero-topline"><span className="status-pulse"/> SOFTWARE ENGINEER <i/> AI & APPLIED RESEARCH</div>
           <h1 className="hero-headline"><span>Building with</span><em>curiosity.</em></h1>
