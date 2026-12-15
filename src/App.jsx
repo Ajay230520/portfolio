@@ -4,11 +4,8 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
-import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
-import { TextPlugin } from "gsap/TextPlugin";
-import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, ScrambleTextPlugin, TextPlugin, DrawSVGPlugin);
+gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
 gsap.config({ nullTargetWarn: false });
 
 const USER = "Ajay230520";
@@ -183,52 +180,89 @@ export default function App() {
     return byName.length?byName:PROJECTS;
   },[repos]);
 
-  useGSAP((context,contextSafe)=>{
-    const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if(reduce){setHeroActive(1);return;}
-    const q=gsap.utils.selector(root);
-    gsap.set(q(".boot-line"),{autoAlpha:0,y:12});
-    const intro=gsap.timeline({delay:.15});
-    intro.to(q(".typed-command"),{text:{value:"portfolio --source github.com/"+USER},duration:.95,ease:"none"})
-      .to(q(".boot-line"),{autoAlpha:1,y:0,stagger:.18,duration:.28,ease:"power2.out"})
-      .to(q(".boot-progress"),{scaleX:1,duration:.65,ease:"power3.inOut"},"<")
-      .to(q(".boot-screen"),{autoAlpha:0,duration:.45,delay:.2,onComplete:()=>{setHeroActive(1);}});
+  // Keep the intro independent from GitHub loading: data refreshes must never
+  // revert or restart the full-screen intro timeline.
+  useGSAP(() => {
+    const q = gsap.utils.selector(root);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      gsap.set(q(".boot-screen"), { autoAlpha: 0, pointerEvents: "none" });
+      gsap.set(q(".hero-copy > *"), { autoAlpha: 1, y: 0 });
+      setHeroActive(1);
+      return;
+    }
 
-    gsap.set(q(".hero-copy > *"),{autoAlpha:0,y:34});
-    const hero=gsap.timeline({delay:1.65});
-    hero.to(q(".hero-copy > *"),{autoAlpha:1,y:0,stagger:.12,duration:.8,ease:"power3.out"});
-    hero.fromTo(q(".hero-topline"),{x:-25,autoAlpha:0},{x:0,autoAlpha:1,duration:.6},"<");
-    gsap.to(q(".aurora-blob"),{x:45,y:35,scale:1.15,duration:8,repeat:-1,yoyo:true,ease:"sine.inOut",stagger:1.2});
+    gsap.set(q(".boot-line"), { autoAlpha: 0, y: 10 });
+    gsap.set(q(".boot-progress"), { scaleX: 0, transformOrigin: "left center" });
+    gsap.set(q(".hero-copy > *"), { autoAlpha: 0, y: 28 });
 
-    const mm=gsap.matchMedia();
-    mm.add({
-      desktop:"(min-width: 860px)",
-      mobile:"(max-width: 859px)",
-      reduce:"(prefers-reduced-motion: reduce)"
-    },ctx=>{
-      if(ctx.conditions.reduce) return;
-      gsap.utils.toArray(q(".split-heading")).forEach(el=>{
-        const split=SplitText.create(el,{type:"words",mask:"words",wordsClass:"split-word"});
-        gsap.from(split.words,{yPercent:110,stagger:.055,duration:.8,ease:"power4.out",
-          scrollTrigger:{trigger:el,start:"top 84%",once:true}});
-      });
-      gsap.utils.toArray(q(".reveal")).forEach(el=>gsap.from(el,{y:45,autoAlpha:0,duration:.85,ease:"power3.out",
-        scrollTrigger:{trigger:el,start:"top 86%",once:true}}));
-      gsap.utils.toArray(q(".project-card")).forEach((el,i)=>gsap.from(el,{y:85,rotateX:7,autoAlpha:0,duration:.9,delay:(i%2)*.08,ease:"power3.out",
-        scrollTrigger:{trigger:el,start:"top 90%",once:true}}));
-      gsap.utils.toArray(q(".stat-number")).forEach(el=>{
-        const end=Number(el.dataset.value)||0, counter={value:0};
-        gsap.to(counter,{value:end,duration:1.5,ease:"power2.out",scrollTrigger:{trigger:el,start:"top 90%",once:true},
-          onUpdate:()=>el.textContent=Math.round(counter.value).toLocaleString("en-IN")});
-      });
-      gsap.utils.toArray(q(".language-bar-fill")).forEach(el=>gsap.fromTo(el,{scaleX:0},{scaleX:1,duration:1.1,ease:"power3.out",
-        scrollTrigger:{trigger:el,start:"top 92%",once:true}}));
-      gsap.from(q(".contact-title"),{y:80,autoAlpha:0,duration:1,ease:"power4.out",scrollTrigger:{trigger:q(".contact-title"),start:"top 80%",once:true}});
-      gsap.to(q(".status-pulse"),{boxShadow:"0 0 0 10px #c6ff3d00",duration:1.5,repeat:-1,ease:"power1.out"});
-      return ()=>mm.revert();
+    const intro = gsap.timeline();
+    intro
+      .fromTo(q(".typed-command"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35 })
+      .to(q(".boot-line"), { autoAlpha: 1, y: 0, stagger: 0.16, duration: 0.3, ease: "power2.out" })
+      .to(q(".boot-progress"), { scaleX: 1, duration: 0.55, ease: "power3.inOut" }, "<")
+      .to(q(".boot-screen"), {
+        autoAlpha: 0, duration: 0.55, delay: 0.25,
+        onComplete: () => setHeroActive(1)
+      })
+      .to(q(".hero-copy > *"), {
+        autoAlpha: 1, y: 0, stagger: 0.11, duration: 0.65, ease: "power3.out"
+      }, "-=0.1");
+    gsap.to(q(".aurora-blob"), {
+      x: 38, y: 28, scale: 1.12, duration: 8, repeat: -1,
+      yoyo: true, ease: "sine.inOut", stagger: 1.1
     });
-    return ()=>intro.kill();
-  },{scope:root,dependencies:[loading],revertOnUpdate:true});
+    return () => intro.kill();
+  }, { scope: root });
+
+  // Scroll animations are re-created when repository data changes, without
+  // touching the intro overlay above.
+  useGSAP(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const q = gsap.utils.selector(root);
+    const mm = gsap.matchMedia();
+    mm.add("(min-width: 1px) and (prefers-reduced-motion: no-preference)", () => {
+      gsap.utils.toArray(q(".split-heading")).forEach(el => {
+        const split = SplitText.create(el, { type: "words", mask: "words", wordsClass: "split-word" });
+        gsap.from(split.words, {
+          yPercent: 110, stagger: 0.055, duration: 0.8, ease: "power4.out",
+          scrollTrigger: { trigger: el, start: "top 84%", once: true }
+        });
+      });
+      gsap.utils.toArray(q(".reveal, .project-card")).forEach((el, i) => {
+        gsap.from(el, {
+          y: 55, rotateX: el.classList.contains("project-card") ? 5 : 0,
+          autoAlpha: 0, duration: 0.85, delay: (i % 2) * 0.06,
+          ease: "power3.out", scrollTrigger: { trigger: el, start: "top 88%", once: true }
+        });
+      });
+      gsap.utils.toArray(q(".stat-number")).forEach(el => {
+        const end = Number(el.dataset.value) || 0;
+        const counter = { value: 0 };
+        gsap.to(counter, {
+          value: end, duration: 1.35, ease: "power2.out",
+          scrollTrigger: { trigger: el, start: "top 90%", once: true },
+          onUpdate: () => { el.textContent = Math.round(counter.value).toLocaleString("en-IN"); }
+        });
+      });
+      gsap.utils.toArray(q(".language-bar-fill")).forEach(el => {
+        gsap.fromTo(el, { scaleX: 0 }, {
+          scaleX: 1, duration: 1.05, ease: "power3.out",
+          scrollTrigger: { trigger: el, start: "top 92%", once: true }
+        });
+      });
+      const title = q(".contact-title");
+      if (title.length) gsap.from(title, {
+        y: 70, autoAlpha: 0, duration: 0.9, ease: "power4.out",
+        scrollTrigger: { trigger: title[0], start: "top 80%", once: true }
+      });
+      gsap.to(q(".status-pulse"), {
+        boxShadow: "0 0 0 10px #c6ff3d00", duration: 1.5,
+        repeat: -1, ease: "power1.out"
+      });
+    });
+    return () => mm.revert();
+  }, { scope: root, dependencies: [loading], revertOnUpdate: true });
 
   const status=loading?"Reading public repositories":error?"GitHub API unavailable":"Public profile · Ahmedabad, India";
   const repoCount=profile?.public_repos ?? null;
