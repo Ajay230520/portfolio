@@ -1,12 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, ArrowDownRight, Github, Linkedin, Mail, MapPin, Sparkles } from "lucide-react";
 import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
+try { gsap.registerPlugin(ScrollTrigger, SplitText); } catch (error) { console.error("GSAP plugin setup failed:", error); }
 gsap.config({ nullTargetWarn: false });
+
+// Run animation setup after React has rendered, but never let an animation
+// setup error prevent the portfolio itself from rendering.
+function useGSAP(callback) {
+  useEffect(() => {
+    try {
+      const cleanup = callback();
+      return typeof cleanup === "function" ? cleanup : undefined;
+    } catch (error) {
+      console.error("Portfolio animation setup failed:", error);
+      return undefined;
+    }
+  }, []);
+}
 
 const USER = "Ajay230520";
 const PROFILE = {
