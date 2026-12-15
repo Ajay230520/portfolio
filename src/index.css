@@ -177,3 +177,10 @@ button{font:inherit}
 /* Boot terminal: keep the scrambled message left-aligned and the status on the right. */
 .boot-line .boot-message{float:none;color:#92929f}
 .boot-line .boot-status{float:right;color:var(--lime)}
+
+
+/* Emergency visibility safeguard: the portfolio must remain usable if GSAP fails. */
+.boot-screen{display:none!important}
+.hero-copy,.hero-copy>*{opacity:1!important;visibility:visible!important}
+.hero-copy{transform:translate(-50%,-50%)!important}
+.particle-canvas{z-index:0!important}
