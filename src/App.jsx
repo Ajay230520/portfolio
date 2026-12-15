@@ -307,7 +307,7 @@ export default function App() {
         <div className="hero-copy">
           <div className="hero-topline"><span className="status-pulse"/> SOFTWARE ENGINEER <i/> AI & APPLIED RESEARCH</div>
           <h1 className="hero-headline"><span>Building with</span><em>curiosity.</em></h1>
-          <p>{PROFILE.tagline} I'm Ajay, a software engineer exploring full-stack development, AI engineering and geospatial machine learning.</p>
+          <p>{PROFILE.tagline} I explore full-stack development, AI engineering and geospatial machine learning.</p>
           <div className="hero-buttons"><a className="primary-button" href="#work">Explore work <ArrowDownRight size={17}/></a><a className="secondary-button" href={PROFILE.github} target="_blank" rel="noreferrer"><Github size={16}/> GitHub <ArrowUpRight size={14}/></a></div>
         </div>
         <div className="hero-bottomline"><span><MapPin size={13}/> {PROFILE.status}</span><span>SCROLL TO EXPLORE <ArrowDownRight size={14}/></span></div>
