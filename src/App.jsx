@@ -1,172 +1,364 @@
-import React, { useEffect, useRef } from "react";
-import { ArrowDownRight, ArrowUpRight, Github, Linkedin, Mail, MapPin, ExternalLink, Code2, Layers3, BrainCircuit, GraduationCap, MoveUpRight, Sparkles } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUpRight, ArrowDownRight, Github, Linkedin, Mail, MapPin, Sparkles } from "lucide-react";
 import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
+import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
+import { TextPlugin } from "gsap/TextPlugin";
+import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, ScrambleTextPlugin, TextPlugin, DrawSVGPlugin);
+gsap.config({ nullTargetWarn: false });
 
-const projects = [
-  { n:"01", name:"HydroLab", type:"Research · Machine Learning", desc:"Hydrogeologically informed spatiotemporal machine learning for seasonal groundwater-level anomaly prediction and driver analysis in Vadodara district, Gujarat.", stack:["Python","Machine Learning","QGIS","Google Earth Engine"], href:"https://github.com/Ajay230520/hydrolab", status:"Research in progress", tint:"mint" },
-  { n:"02", name:"Webcraft Intelligence", type:"Engineering toolkit", desc:"A reusable framework and skill collection for building thoughtful, polished web experiences with strong design and engineering practices.", stack:["Web Engineering","AI Agents","Design Systems"], href:"https://github.com/Ajay230520/webcraft-intelligence", status:"Open source", tint:"blue" },
-  { n:"03", name:"Weather App", type:"Frontend · Data visualisation", desc:"A weather experience exploring API-driven interfaces, responsive UI and immersive 3D visual presentation.", stack:["React","JavaScript","Three.js","Weather API"], href:"https://github.com/Ajay230520/Weather_App", status:"Project", tint:"violet" },
-  { n:"04", name:"MERN Blog", type:"Full-stack application", desc:"A full-stack blogging application built around a React frontend, Node.js services and MongoDB data.", stack:["MongoDB","Express","React","Node.js"], href:"https://github.com/Ajay230520/mern-blog", status:"Project", tint:"orange" },
-  { n:"05", name:"Computer Science Study Hub", type:"Learning platform · Documentation", desc:"An organised, evolving knowledge base for computer science concepts, practical notes and structured learning.", stack:["Markdown","Computer Science","GitHub"], href:"https://github.com/Ajay230520/computer-science-study-hub-master", status:"Maintained", tint:"blue" },
-  { n:"06", name:"Image Processing Lab", type:"Academic · Computer vision", desc:"A practical collection of image-processing experiments, implementations and visual outputs for postgraduate coursework.", stack:["Python","Image Processing","OpenCV"], href:"https://github.com/Ajay230520/Image-Processing", status:"Coursework", tint:"mint" }
+const USER = "Ajay230520";
+const PROFILE = {
+  name: "Ajay Muniya",
+  title: "Full-Stack Software Engineer",
+  tagline: "I build digital products and explore the intelligence behind them.",
+  status: "M.Tech Software Engineering · Ahmedabad, India",
+  email: "ajaybhaimuniya@gmail.com",
+  linkedin: "https://www.linkedin.com/in/ajay-muniya/",
+  github: "https://github.com/Ajay230520",
+  avatar: "https://avatars.githubusercontent.com/u/112386996?v=4"
+};
+
+const PROJECTS = [
+  { name:"HydroLab", repo:"hydrolab", desc:"A research workspace for hydrogeologically informed spatiotemporal machine learning and groundwater anomaly analysis.", tags:["Python","Spatiotemporal ML","Geospatial"], category:"Research · In progress", lang:"Python", featured:true },
+  { name:"Webcraft Intelligence", repo:"webcraft-intelligence", desc:"A practical web engineering knowledge base for design systems, frontend architecture and AI-assisted workflows.", tags:["Web engineering","AI agents","Design"], category:"Engineering toolkit", lang:"TypeScript" },
+  { name:"Weather App", repo:"Weather_App", desc:"An interactive weather application combining API-driven data with a rich, responsive interface.", tags:["React","API integration","Three.js"], category:"Frontend · Visualisation", lang:"JavaScript" },
+  { name:"MERN Blog", repo:"mern-blog", desc:"A full-stack blogging application built around React, Node.js, Express and MongoDB.", tags:["MongoDB","Express","React","Node.js"], category:"Full-stack application", lang:"JavaScript" },
+  { name:"Computer Science Study Hub", repo:"computer-science-study-hub-master", desc:"Structured notes and learning material for computer science topics, practicals and revision.", tags:["Documentation","Markdown","Learning"], category:"Knowledge platform", lang:"Markdown" },
+  { name:"Image Processing Lab", repo:"Image-Processing", desc:"An academic collection of image-processing practicals, experiments and visual results.", tags:["Python","Image processing","OpenCV"], category:"Academic · Computer vision", lang:"Python" }
 ];
 
-const skillGroups = [
-  { title:"Frontend", items:["HTML","CSS","JavaScript","TypeScript","React","Next.js","Tailwind CSS","GSAP"] },
-  { title:"Backend & data", items:["Node.js","Express.js","MongoDB","PostgreSQL","SQL","Prisma","Firebase","REST APIs"] },
-  { title:"AI & research", items:["Python","Machine Learning","Explainable AI","SHAP","Pandas","NumPy","QGIS","Google Earth Engine"] },
-  { title:"Tools & workflow", items:["Git","GitHub","Docker","GitHub Actions","Figma","VS Code","Vercel","Google Colab"] }
+const LANG_COLORS = {
+  JavaScript:"#f1e05a", TypeScript:"#3178c6", Python:"#4b8bbe", Java:"#b07219",
+  "C++":"#f34b7d", C:"#777777", HTML:"#e34c26", CSS:"#563d7c",
+  Jupyter:"#da5b0b", Shell:"#89e051", Go:"#00add8", Rust:"#dea584",
+  PHP:"#4f5d95", Vue:"#41b883", Other:"#77788c"
+};
+const STACK = [
+  ["FRONTEND", ["HTML","CSS","JavaScript","TypeScript","React","Next.js","Tailwind CSS","GSAP"]],
+  ["BACKEND & DATA", ["Node.js","Express.js","MongoDB","PostgreSQL","SQL","Prisma","Firebase","REST APIs"]],
+  ["AI & RESEARCH", ["Python","Machine Learning","Explainable AI","SHAP","Pandas","NumPy","QGIS","Google Earth Engine"]],
+  ["TOOLS & WORKFLOW", ["Git","GitHub","Docker","GitHub Actions","Figma","VS Code","Vercel","Google Colab"]]
 ];
 
-function useGsap(ref, build) {
+function usePortfolioData() {
+  const [data,setData] = useState({loading:true, profile:null, repos:[], languages:[], error:false});
   useEffect(() => {
-    if (!ref.current) return;
-    const ctx = gsap.context(() => build(), ref);
-    return () => ctx.revert();
-  }, [ref, build]);
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const headers = { Accept:"application/vnd.github+json" };
+        const [p,r] = await Promise.all([
+          fetch("https://api.github.com/users/"+USER,{headers,signal:controller.signal}),
+          fetch("https://api.github.com/users/"+USER+"/repos?per_page=100&sort=updated",{headers,signal:controller.signal})
+        ]);
+        if(!p.ok || !r.ok) throw new Error("GitHub API request failed");
+        const profile = await p.json();
+        const repositories = await r.json();
+        const publicRepos = repositories.filter(x=>!x.fork && !x.private);
+        const languageTotals = {};
+        publicRepos.forEach(repo=>{
+          if(repo.language) languageTotals[repo.language]=(languageTotals[repo.language]||0)+Math.max(repo.size||1,1);
+        });
+        const total = Object.values(languageTotals).reduce((a,b)=>a+b,0)||1;
+        const languages = Object.entries(languageTotals).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([name,n])=>({name,value:Math.round(n/total*100)}));
+        setData({loading:false,profile,repos:publicRepos,languages,error:false});
+      } catch(error) {
+        if(error.name!=="AbortError") setData(d=>({...d,loading:false,error:true}));
+      }
+    }
+    load();
+    return ()=>controller.abort();
+  },[]);
+  return data;
 }
 
-function SectionLabel({ children, n }) {
-  return <div className="section-label"><span>{n}</span><span>{children}</span><i /></div>;
+function ParticleHero({name, active}) {
+  const canvasRef = useRef(null);
+  const particlesRef = useRef([]);
+  const pointer = useRef({x:-9999,y:-9999});
+  const frame = useRef(0);
+
+  useEffect(()=>{
+    const canvas=canvasRef.current;
+    if(!canvas) return;
+    const ctx=canvas.getContext("2d");
+    let width=0,height=0,dpr=1,raf=0;
+    const build=()=>{
+      const rect=canvas.getBoundingClientRect();
+      width=rect.width; height=rect.height; dpr=Math.min(window.devicePixelRatio||1,2);
+      canvas.width=Math.floor(width*dpr); canvas.height=Math.floor(height*dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      const off=document.createElement("canvas"); off.width=Math.floor(width*dpr); off.height=Math.floor(height*dpr);
+      const o=off.getContext("2d"); o.scale(dpr,dpr); o.fillStyle="#fff"; o.textAlign="center"; o.textBaseline="middle";
+      const mobile=width<760;
+      const lines=mobile?["AJAY","MUNIYA"]:[name.toUpperCase()];
+      let size=mobile?Math.min(width*.24, height*.22):Math.min(width*.132,height*.25);
+      o.font=`700 ${size}px "Space Grotesk", sans-serif`;
+      const maxWidth=Math.max(...lines.map(t=>o.measureText(t).width));
+      if(maxWidth>width*.9){size*=width*.9/maxWidth;o.font=`700 ${size}px "Space Grotesk", sans-serif`;}
+      lines.forEach((line,i)=>o.fillText(line,width/2,height*.41+(i-(lines.length-1)/2)*size*1.03));
+      const pixels=o.getImageData(0,0,off.width,off.height).data;
+      const step=Math.max(3,Math.round(size/35));
+      const next=[];
+      const colors=["#8b6cff","#55ddff","#c6ff3d"];
+      for(let y=0;y<off.height;y+=step*dpr) for(let x=0;x<off.width;x+=step*dpr){
+        if(pixels[(y*off.width+x)*4+3]<150) continue;
+        const px=x/dpr,py=y/dpr,a=Math.random()*Math.PI*2,dist=Math.max(width,height)*(0.45+Math.random());
+        const old=particlesRef.current[next.length];
+        next.push({x:old?.x??Math.random()*width,y:old?.y??Math.random()*height,
+          tx:px,ty:py,sx:width/2+Math.cos(a)*dist,sy:height/2+Math.sin(a)*dist,
+          vx:0,vy:0,size:Math.max(1.5,step*.62),color:colors[Math.min(2,Math.floor(px/width*3))],phase:Math.random()*6.28});
+      }
+      particlesRef.current=next;
+    };
+    const draw=(time)=>{
+      ctx.clearRect(0,0,width,height);
+      const t=time*.001, mx=pointer.current.x,my=pointer.current.y;
+      particlesRef.current.forEach(p=>{
+        const fromX=p.sx+(p.tx-p.sx)*active,fromY=p.sy+(p.ty-p.sy)*active;
+        const tx=fromX+Math.sin(t*1.1+p.phase)*.7,ty=fromY+Math.cos(t*1.3+p.phase)*.7;
+        p.vx+=(tx-p.x)*.065;p.vy+=(ty-p.y)*.065;
+        const dx=p.x-mx,dy=p.y-my,d2=dx*dx+dy*dy;
+        if(d2<11000){const d=Math.sqrt(d2)||1,f=(1-d2/11000)*3.4;p.vx+=dx/d*f;p.vy+=dy/d*f;}
+        p.vx*=.82;p.vy*=.82;p.x+=p.vx;p.y+=p.vy;
+        ctx.fillStyle=p.color;ctx.globalAlpha=.92;ctx.fillRect(p.x,p.y,p.size,p.size);
+      });
+      ctx.globalAlpha=1;raf=requestAnimationFrame(draw);
+    };
+    const onPointer=e=>{const r=canvas.getBoundingClientRect();pointer.current={x:e.clientX-r.left,y:e.clientY-r.top};};
+    const onLeave=()=>pointer.current={x:-9999,y:-9999};
+    const resize=new ResizeObserver(build);resize.observe(canvas);
+    canvas.addEventListener("pointermove",onPointer);canvas.addEventListener("pointerleave",onLeave);
+    build();raf=requestAnimationFrame(draw);
+    return ()=>{cancelAnimationFrame(raf);resize.disconnect();canvas.removeEventListener("pointermove",onPointer);canvas.removeEventListener("pointerleave",onLeave);};
+  },[name,active]);
+
+  return <canvas ref={canvasRef} className="particle-canvas" aria-label={name}/>;
 }
 
-function ProjectCard({ project, i }) {
-  return <article className={`project-card ${project.tint}`}>
-    <div className="project-top"><span>{project.n} / 06</span><span>{project.status}</span></div>
-    <div className="project-art" aria-hidden="true">
-      <div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-core"><span>{project.n}</span></div>
-      <div className="art-cross cross-one"/><div className="art-cross cross-two"/>
-    </div>
+function SectionLabel({number,children}) {
+  return <div className="section-label"><span>{number}</span><span>{children}</span><i/></div>;
+}
+
+function ProjectArtwork({index}) {
+  const symbols=["◌","⌘","⌁","⌗","✳","∿"];
+  return <div className={"artwork artwork-"+index} aria-hidden="true">
+    <div className="art-grid"/><div className="art-ring ring-a"/><div className="art-ring ring-b"/>
+    <div className="art-symbol">{symbols[index%symbols.length]}</div>
+    <span className="art-orbit-dot dot-a"/><span className="art-orbit-dot dot-b"/>
+  </div>;
+}
+
+function ProjectCard({project,index,repoData}) {
+  const actual=repoData?.find(r=>r.name.toLowerCase()===project.repo.toLowerCase());
+  return <article className={"project-card accent-"+index}>
+    <div className="project-meta"><span>{String(index+1).padStart(2,"0")} / 06</span><span>{actual?.language||project.category}</span></div>
+    <ProjectArtwork index={index}/>
     <div className="project-copy">
-      <p className="eyebrow">{project.type}</p>
+      <div className="project-category">{project.category}</div>
       <h3>{project.name}</h3>
-      <p className="project-desc">{project.desc}</p>
-      <div className="tag-list">{project.stack.map(s=><span key={s}>{s}</span>)}</div>
-      <a className="project-link" href={project.href} target="_blank" rel="noreferrer">Explore repository <ArrowUpRight size={17}/></a>
+      <p>{project.desc}</p>
+      <div className="project-tags">{project.tags.map(tag=><span key={tag}>{tag}</span>)}</div>
+      <div className="project-foot">
+        <span>{actual?actual.stargazers_count+" stars":"Selected project"}</span>
+        <a href={"https://github.com/"+USER+"/"+project.repo} target="_blank" rel="noreferrer">View repository <ArrowUpRight size={15}/></a>
+      </div>
     </div>
   </article>;
 }
 
 export default function App() {
-  const root = useRef(null);
-  useGsap(root, () => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
-    gsap.from(".nav", { y:-24, opacity:0, duration:.8, ease:"power3.out" });
-    gsap.from(".hero-kicker, .hero-title .line, .hero-summary, .hero-actions, .hero-meta", {
-      y:42, opacity:0, duration:1, stagger:.1, ease:"power3.out", delay:.12
-    });
-    gsap.to(".hero-glow", { y:90, x:35, duration:8, repeat:-1, yoyo:true, ease:"sine.inOut" });
-    gsap.utils.toArray(".reveal").forEach((el) => gsap.from(el, {
-      y:48, opacity:0, duration:.9, ease:"power3.out",
-      scrollTrigger:{ trigger:el, start:"top 86%", once:true }
-    }));
-    gsap.utils.toArray(".project-card").forEach((el,i) => gsap.from(el, {
-      y:72, opacity:0, rotateX:5, duration:.9, delay:(i%2)*.08, ease:"power3.out",
-      scrollTrigger:{trigger:el,start:"top 88%",once:true}
-    }));
-    gsap.utils.toArray(".skill-group").forEach(el => gsap.from(el.querySelectorAll(".skill-chip"), {
-      y:18, opacity:0, stagger:.035, duration:.45, ease:"power2.out",
-      scrollTrigger:{trigger:el,start:"top 88%",once:true}
-    }));
-    gsap.from(".about-stamp", { scale:.7, rotate:-12, opacity:0, duration:1, ease:"back.out(1.7)", scrollTrigger:{trigger:".about-stamp",start:"top 85%",once:true} });
-  });
+  const root=useRef(null);
+  const {loading,profile,repos,languages,error}=usePortfolioData();
+  const [heroActive,setHeroActive]=useState(0);
+  const [mobileMenu,setMobileMenu]=useState(false);
+  const sortedRepos=useMemo(()=>[...repos].sort((a,b)=>b.stargazers_count-a.stargazers_count),[repos]);
+  const featured=useMemo(()=>{
+    const byName=PROJECTS.map(p=>({...p,actual:repos.find(r=>r.name.toLowerCase()===p.repo.toLowerCase())})).filter(p=>p.actual);
+    return byName.length?byName:PROJECTS;
+  },[repos]);
 
-  return <div className="site-shell" ref={root}>
-    <div className="ambient ambient-a"/><div className="ambient ambient-b"/><div className="grain"/>
-    <header className="nav">
-      <a className="brand" href="#top" aria-label="Ajay Muniya home"><span className="brand-mark">a.</span><span>AJAY MUNIYA</span></a>
-      <nav className="nav-links" aria-label="Main navigation">
-        <a href="#work">Work</a><a href="#about">About</a><a href="#stack">Stack</a><a href="#contact">Contact</a>
+  useGSAP((context,contextSafe)=>{
+    const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(reduce){setHeroActive(1);return;}
+    const q=gsap.utils.selector(root);
+    gsap.set(q(".boot-line"),{autoAlpha:0,y:12});
+    const intro=gsap.timeline({delay:.15});
+    intro.to(q(".typed-command"),{text:{value:"portfolio --source github.com/"+USER},duration:.95,ease:"none"})
+      .to(q(".boot-line"),{autoAlpha:1,y:0,stagger:.18,duration:.28,ease:"power2.out"})
+      .to(q(".boot-progress"),{scaleX:1,duration:.65,ease:"power3.inOut"},"<")
+      .to(q(".boot-screen"),{autoAlpha:0,duration:.45,delay:.2,onComplete:()=>{setHeroActive(1);}});
+
+    gsap.set(q(".hero-copy > *"),{autoAlpha:0,y:34});
+    const hero=gsap.timeline({delay:1.65});
+    hero.to(q(".hero-copy > *"),{autoAlpha:1,y:0,stagger:.12,duration:.8,ease:"power3.out"});
+    hero.fromTo(q(".hero-topline"),{x:-25,autoAlpha:0},{x:0,autoAlpha:1,duration:.6},"<");
+    gsap.to(q(".aurora-blob"),{x:45,y:35,scale:1.15,duration:8,repeat:-1,yoyo:true,ease:"sine.inOut",stagger:1.2});
+
+    const mm=gsap.matchMedia();
+    mm.add({
+      desktop:"(min-width: 860px)",
+      mobile:"(max-width: 859px)",
+      reduce:"(prefers-reduced-motion: reduce)"
+    },ctx=>{
+      if(ctx.conditions.reduce) return;
+      gsap.utils.toArray(q(".split-heading")).forEach(el=>{
+        const split=SplitText.create(el,{type:"words",mask:"words",wordsClass:"split-word"});
+        gsap.from(split.words,{yPercent:110,stagger:.055,duration:.8,ease:"power4.out",
+          scrollTrigger:{trigger:el,start:"top 84%",once:true}});
+      });
+      gsap.utils.toArray(q(".reveal")).forEach(el=>gsap.from(el,{y:45,autoAlpha:0,duration:.85,ease:"power3.out",
+        scrollTrigger:{trigger:el,start:"top 86%",once:true}}));
+      gsap.utils.toArray(q(".project-card")).forEach((el,i)=>gsap.from(el,{y:85,rotateX:7,autoAlpha:0,duration:.9,delay:(i%2)*.08,ease:"power3.out",
+        scrollTrigger:{trigger:el,start:"top 90%",once:true}}));
+      gsap.utils.toArray(q(".stat-number")).forEach(el=>{
+        const end=Number(el.dataset.value)||0, counter={value:0};
+        gsap.to(counter,{value:end,duration:1.5,ease:"power2.out",scrollTrigger:{trigger:el,start:"top 90%",once:true},
+          onUpdate:()=>el.textContent=Math.round(counter.value).toLocaleString("en-IN")});
+      });
+      gsap.utils.toArray(q(".language-bar-fill")).forEach(el=>gsap.fromTo(el,{scaleX:0},{scaleX:1,duration:1.1,ease:"power3.out",
+        scrollTrigger:{trigger:el,start:"top 92%",once:true}}));
+      gsap.from(q(".contact-title"),{y:80,autoAlpha:0,duration:1,ease:"power4.out",scrollTrigger:{trigger:q(".contact-title"),start:"top 80%",once:true}});
+      gsap.to(q(".status-pulse"),{boxShadow:"0 0 0 10px #c6ff3d00",duration:1.5,repeat:-1,ease:"power1.out"});
+      return ()=>mm.revert();
+    });
+    return ()=>intro.kill();
+  },{scope:root,dependencies:[loading],revertOnUpdate:true});
+
+  const status=loading?"Reading public repositories":error?"GitHub API unavailable":"Public profile · Ahmedabad, India";
+  const repoCount=profile?.public_repos ?? null;
+  const followerCount=profile?.followers ?? null;
+  const totalStars=repos.reduce((sum,r)=>sum+(r.stargazers_count||0),0);
+
+  return <div className="portfolio-app" ref={root} id="top">
+    <div className="aurora-bg"><div className="aurora-blob blob-violet"/><div className="aurora-blob blob-cyan"/><div className="aurora-blob blob-lime"/></div>
+    <div className="noise-layer"/>
+    <div className="boot-screen" aria-hidden={heroActive===1}>
+      <div className="boot-half boot-top"/><div className="boot-half boot-bottom"/>
+      <div className="boot-terminal">
+        <div className="terminal-bar"><i/><i/><i/><span>ajay@portfolio ~/main</span></div>
+        <div className="terminal-body">
+          <div className="terminal-prompt"><b>›</b> <span className="typed-command"/> <i className="terminal-cursor"/></div>
+          <div className="boot-line"><b>●</b> Connecting to public GitHub API <span>OK</span></div>
+          <div className="boot-line"><b>●</b> Loading profile and repositories <span>OK</span></div>
+          <div className="boot-line"><b>●</b> Preparing featured projects <span>OK</span></div>
+          <div className="boot-line"><b>●</b> Initialising GSAP timelines <span>OK</span></div>
+          <div className="boot-progress"><i/></div>
+        </div>
+      </div>
+    </div>
+
+    <header className="top-nav">
+      <a className="brand-link" href="#top"><span className="brand-glyph">a.</span><span>AJAY MUNIYA</span></a>
+      <nav className={mobileMenu?"nav-items open":"nav-items"} aria-label="Main navigation">
+        <a onClick={()=>setMobileMenu(false)} href="#work">Work</a><a onClick={()=>setMobileMenu(false)} href="#stack">Stack</a><a onClick={()=>setMobileMenu(false)} href="#about">About</a><a onClick={()=>setMobileMenu(false)} href="#contact">Contact</a>
       </nav>
-      <a className="nav-cta" href="mailto:ajaybhaimuniya@gmail.com">Let's talk <ArrowUpRight size={15}/></a>
+      <a className="nav-contact" href={"mailto:"+PROFILE.email}>Let's talk <ArrowUpRight size={14}/></a>
+      <button className="mobile-toggle" onClick={()=>setMobileMenu(v=>!v)} aria-label="Toggle navigation"><span/><span/></button>
     </header>
 
-    <main id="top">
-      <section className="hero section-wrap">
-        <div className="hero-glow"/>
-        <div className="hero-main">
-          <div className="hero-kicker"><span className="status-dot"/> SOFTWARE ENGINEER · AI ENGINEERING</div>
-          <h1 className="hero-title"><span className="line">Building useful</span><span className="line"><em>things</em> with code.</span></h1>
-          <p className="hero-summary">I'm Ajay — a software engineer focused on full-stack development and applied AI. I turn ideas into thoughtful digital products, and research real-world problems with data.</p>
-          <div className="hero-actions">
-            <a className="button button-dark" href="#work">Explore my work <ArrowDownRight size={17}/></a>
-            <a className="text-link" href="https://github.com/Ajay230520" target="_blank" rel="noreferrer"><Github size={17}/> GitHub profile <ArrowUpRight size={15}/></a>
-          </div>
+    <main>
+      <section className="hero-section">
+        <ParticleHero name={PROFILE.name} active={heroActive}/>
+        <div className="hero-copy">
+          <div className="hero-topline"><span className="status-pulse"/> SOFTWARE ENGINEER <i/> AI & APPLIED RESEARCH</div>
+          <h1 className="hero-headline"><span>Building with</span><em>curiosity.</em></h1>
+          <p>{PROFILE.tagline} I'm Ajay, a software engineer exploring full-stack development, AI engineering and geospatial machine learning.</p>
+          <div className="hero-buttons"><a className="primary-button" href="#work">Explore work <ArrowDownRight size={17}/></a><a className="secondary-button" href={PROFILE.github} target="_blank" rel="noreferrer"><Github size={16}/> GitHub <ArrowUpRight size={14}/></a></div>
         </div>
-        <div className="hero-aside">
-          <div className="portrait-frame">
-            <img src="https://avatars.githubusercontent.com/u/112386996?v=4" alt="Ajay Muniya GitHub profile avatar" />
-            <span className="portrait-index">FIG. 01 — THE BUILDER</span>
-          </div>
-          <div className="availability"><span className="status-dot"/> Based in Ahmedabad, India <span className="availability-line"/></div>
-        </div>
-        <div className="hero-meta"><span>SCROLL TO EXPLORE <ArrowDownRight size={14}/></span><span>26° / 23° N · GUJARAT, INDIA</span></div>
+        <div className="hero-bottomline"><span><MapPin size={13}/> {PROFILE.status}</span><span>SCROLL TO EXPLORE <ArrowDownRight size={14}/></span></div>
       </section>
 
-      <section className="intro-strip">
-        <div className="strip-inner"><span>CURIOUS BY DEFAULT</span><div className="strip-line"/><p>Software <em>engineering</em> meets real-world problem solving.</p><div className="strip-line"/><span>ALWAYS LEARNING</span></div>
+      <section className="stats-section" id="stats">
+        <div className="section-shell">
+          <div className="api-label"><span>GET</span> api.github.com/users/{USER} <b>{loading?"LOADING":"200 OK"}</b></div>
+          <h2 className="stats-heading split-heading">Every repo, <em>part of the story.</em></h2>
+          <div className="stats-grid">
+            <div className="stat-block"><strong className="stat-number" data-value={repoCount??0}>{loading?"—":repoCount??"—"}</strong><span>PUBLIC REPOSITORIES</span></div>
+            <div className="stat-block"><strong className="stat-number" data-value={followerCount??0}>{loading?"—":followerCount??"—"}</strong><span>GITHUB FOLLOWERS</span></div>
+            <div className="stat-block"><strong className="stat-number" data-value={totalStars}>{loading?"—":totalStars}</strong><span>STARS ON PUBLIC REPOS</span></div>
+            <div className="stat-block"><strong className="stat-number" data-value={featured.length}>{featured.length}</strong><span>FEATURED PROJECTS</span></div>
+          </div>
+          <div className="activity-panel">
+            <div className="activity-top"><span>PROJECT UPDATE ACTIVITY</span><span>LAST 12 MONTHS · REPOSITORY PUSH DATES</span></div>
+            <div className="activity-grid">{Array.from({length:52*7},(_,i)=>{
+              const d=new Date();d.setDate(d.getDate()-(52*7-i));
+              const latest=sortedRepos.find(r=>new Date(r.pushed_at).toDateString()===d.toDateString());
+              const level=latest?Math.min(4,1+(latest.stargazers_count||0)>12?4:2):0;
+              return <i key={i} className={"activity-cell level-"+level} title={latest?latest.name+" updated "+d.toDateString():d.toDateString()}/>;
+            })}</div>
+            <div className="activity-foot"><span>Public repository push dates, not GitHub contribution counts</span><span className="activity-legend">Less <i className="level-0"/><i className="level-1"/><i className="level-2"/><i className="level-3"/><i className="level-4"/> More</span></div>
+          </div>
+        </div>
       </section>
 
-      <section className="section-wrap work-section" id="work">
-        <SectionLabel n="01">SELECTED WORK</SectionLabel>
-        <div className="section-heading reveal"><div><p className="eyebrow">A FEW THINGS I'VE BEEN BUILDING</p><h2>Work that <em>moves</em><br/>ideas forward.</h2></div><p className="heading-note">A mix of product engineering, experiments and research. Each project is a chance to learn something useful and make it real.</p></div>
-        <div className="projects-grid">{projects.map((project,i)=><ProjectCard key={project.n} project={project} i={i}/>)}</div>
-        <div className="all-work"><a href="https://github.com/Ajay230520?tab=repositories" target="_blank" rel="noreferrer">More on GitHub <MoveUpRight size={16}/></a></div>
+      <section className="marquee-section" aria-label="Technology highlights">
+        <div className="marquee-row marquee-forward"><div>{["FULL-STACK","AI ENGINEERING","MACHINE LEARNING","GEOSPATIAL DATA","PRODUCT BUILDING"].map((s,i)=><span key={i}>{s} <em>✳</em></span>)}</div><div aria-hidden="true">{["FULL-STACK","AI ENGINEERING","MACHINE LEARNING","GEOSPATIAL DATA","PRODUCT BUILDING"].map((s,i)=><span key={i}>{s} <em>✳</em></span>)}</div></div>
+        <div className="marquee-row marquee-reverse"><div>{["REACT","NODE.JS","PYTHON","POSTGRESQL","GSAP","TYPESCRIPT"].map((s,i)=><span key={i}>{s} <em>✳</em></span>)}</div><div aria-hidden="true">{["REACT","NODE.JS","PYTHON","POSTGRESQL","GSAP","TYPESCRIPT"].map((s,i)=><span key={i}>{s} <em>✳</em></span>)}</div></div>
+      </section>
+
+      <section className="work-section" id="work">
+        <div className="section-shell">
+          <div className="section-heading-row"><div><div className="eyebrow">01 / SELECTED WORK</div><h2 className="split-heading">Things I've <em>made.</em></h2></div><p>Six repositories from my experiments in product engineering, practical software and applied research.</p></div>
+          <div className="project-deck">
+            <div className="project-deck-head"><span>FEATURED REPOSITORIES</span><span>GITHUB.COM/{USER.toUpperCase()}</span></div>
+            <div className="project-deck-grid">{featured.map((p,i)=><ProjectCard key={p.repo} project={p} index={i} repoData={repos}/>)}</div>
+          </div>
+          <div className="all-repos"><a href={PROFILE.github+"?tab=repositories"} target="_blank" rel="noreferrer">Explore all public repositories <ArrowUpRight size={16}/></a></div>
+        </div>
+      </section>
+
+      <section className="stack-section" id="stack">
+        <div className="section-shell stack-layout">
+          <div className="stack-heading"><div className="eyebrow">02 / TOOLS & TECHNOLOGIES</div><h2 className="split-heading">What I <em>work with.</em></h2><p>A growing toolkit across frontend, backend, AI research and developer workflows.</p></div>
+          <div className="stack-groups">{STACK.map(([title,items])=><div className="stack-group" key={title}><h3>{title}</h3><div className="stack-chips">{items.map(item=><span key={item}>{item}</span>)}</div></div>)}</div>
+        </div>
+        <div className="language-section">
+          <div className="section-shell language-layout">
+            <div><div className="eyebrow">LANGUAGES ACROSS PUBLIC REPOSITORIES</div><h2 className="split-heading">My code, <em>in languages.</em></h2>
+              <ul className="language-legend">{(languages.length?languages:[{name:"JavaScript",value:0},{name:"Python",value:0}]).map(x=><li key={x.name}><span>{x.name}</span><div><i className="language-bar-fill" style={{"--fill":x.value+"%"}}/></div><b>{x.value}%</b></li>)}</ul>
+            </div>
+            <div className="donut-wrap"><svg viewBox="0 0 220 220" className="language-donut">
+              <circle cx="110" cy="110" r="82" fill="none" stroke="#ffffff12" strokeWidth="18"/>
+              {(()=>{let offset=0;const circ=2*Math.PI*82;return languages.map((l,i)=>{const dash=circ*l.value/100;const node=<circle key={l.name} className="donut-segment" cx="110" cy="110" r="82" fill="none" stroke={LANG_COLORS[l.name]||"#c6ff3d"} strokeWidth="18" strokeDasharray={dash+" "+(circ-dash)} strokeDashoffset={-circ*offset/100} transform="rotate(-90 110 110)"/>;offset+=l.value;return node;});})()}
+            </svg><div><strong>{languages.length}</strong><span>LANGUAGES</span></div></div>
+          </div>
+        </div>
       </section>
 
       <section className="about-section" id="about">
-        <div className="section-wrap about-inner">
-          <SectionLabel n="02">A LITTLE ABOUT ME</SectionLabel>
-          <div className="about-grid">
-            <div className="about-copy reveal"><p className="eyebrow">ENGINEER · RESEARCHER · LIFELONG STUDENT</p><h2>Code is the tool.<br/><em>Curiosity is the engine.</em></h2>
-              <p>I'm pursuing an M.Tech in Software Engineering at L.D. College of Engineering, Ahmedabad, after completing my B.Tech in Computer Science & Engineering at Parul University.</p>
-              <p>My interests sit at the intersection of software engineering, machine learning and geospatial data. I enjoy building across the stack — from clean interfaces and APIs to data pipelines and experiments that help explain what's happening beneath the surface.</p>
-              <a className="text-link" href="https://www.linkedin.com/in/ajay-muniya/" target="_blank" rel="noreferrer"><Linkedin size={17}/> Connect on LinkedIn <ArrowUpRight size={15}/></a>
+        <div className="section-shell">
+          <div className="eyebrow">03 / ABOUT THE BUILDER</div>
+          <div className="about-layout">
+            <div className="about-copy"><h2 className="split-heading">Software is my craft.<br/><em>Curiosity is my compass.</em></h2>
+              <p>I'm Ajay Muniya, pursuing an M.Tech in Software Engineering at L.D. College of Engineering, Ahmedabad. I completed my B.Tech in Computer Science & Engineering at Parul University, Vadodara.</p>
+              <p>I enjoy working across the stack: creating responsive interfaces, building APIs and data-backed products, and exploring how machine learning can help answer domain-specific questions.</p>
+              <p>Outside product development, my current research explores groundwater-level anomaly prediction using hydrogeological context, spatiotemporal ML and explainable analysis.</p>
+              <div className="about-socials"><a href={PROFILE.github} target="_blank" rel="noreferrer"><Github size={16}/> GitHub</a><a href={PROFILE.linkedin} target="_blank" rel="noreferrer"><Linkedin size={16}/> LinkedIn</a><a href={"mailto:"+PROFILE.email}><Mail size={16}/> Email</a></div>
             </div>
-            <div className="about-side">
-              <div className="about-stamp"><Sparkles size={22}/><span>BUILD<br/>WITH<br/>INTENT.</span><i>AM / 2026</i></div>
-              <div className="education-card"><GraduationCap size={20}/><div><span>2026 — PRESENT</span><strong>M.Tech · Software Engineering</strong><small>L.D. College of Engineering, Ahmedabad</small></div></div>
-              <div className="education-card"><GraduationCap size={20}/><div><span>COMPLETED · 2025</span><strong>B.Tech · Computer Science & Engineering</strong><small>Parul University, Vadodara</small></div></div>
+            <div className="education-stack">
+              <div className="education-card"><span>2026 — PRESENT</span><strong>M.Tech · Software Engineering</strong><small>L.D. College of Engineering · Ahmedabad</small></div>
+              <div className="education-card"><span>COMPLETED · 2025</span><strong>B.Tech · Computer Science & Engineering</strong><small>Parul University · Vadodara</small></div>
+              <div className="research-card"><div className="research-grid"/><span>ONGOING RESEARCH</span><strong>Groundwater ML<br/> & explainable analysis</strong><small>Vadodara district · Gujarat</small><a href="https://github.com/Ajay230520/groundwater-ml-research-notes" target="_blank" rel="noreferrer">Research notes <ArrowUpRight size={14}/></a></div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="section-wrap stack-section" id="stack">
-        <SectionLabel n="03">TOOLS OF THE TRADE</SectionLabel>
-        <div className="section-heading reveal"><div><p className="eyebrow">TECHNOLOGIES I WORK WITH</p><h2>A stack built for<br/><em>shipping & learning.</em></h2></div><p className="heading-note">The tools change. The fundamentals — clear thinking, good interfaces and reliable systems — stay.</p></div>
-        <div className="skills-grid">{skillGroups.map(group=><div className="skill-group" key={group.title}><h3>{group.title}</h3><div className="skill-chips">{group.items.map(item=><span className="skill-chip" key={item}>{item}</span>)}</div></div>)}</div>
-      </section>
-
-      <section className="research-band">
-        <div className="section-wrap research-inner">
-          <div className="research-copy reveal"><p className="eyebrow">CURRENT RESEARCH · M.TECH</p><h2>Looking beneath<br/>the <em>surface.</em></h2><p>Hydrogeologically informed spatiotemporal machine learning for seasonal groundwater-level anomaly prediction and driver analysis in Vadodara district, Gujarat.</p><div className="tag-list"><span>Spatiotemporal ML</span><span>Geospatial analysis</span><span>Explainable AI</span><span>Earth systems</span></div><a className="text-link" href="https://github.com/Ajay230520/groundwater-ml-research-notes" target="_blank" rel="noreferrer">Research notes <ArrowUpRight size={15}/></a></div>
-          <div className="research-visual" aria-label="Abstract animated groundwater data visualisation"><div className="water-grid"/><div className="water-wave wave-a"/><div className="water-wave wave-b"/><div className="depth-label label-a">MONSOON / 01</div><div className="depth-label label-b">AQUIFER / 02</div><div className="depth-readout"><span>FIELD NOTES</span><strong>01<span>/</span>26</strong><small>VADODARA · GUJARAT</small></div></div>
+      <footer className="contact-section" id="contact">
+        <div className="section-shell">
+          <div className="eyebrow">04 / WHAT'S NEXT?</div>
+          <div className="contact-kicker"><Sparkles size={16}/> OPEN TO COLLABORATION & INTERESTING IDEAS</div>
+          <h2 className="contact-title">Let's build<br/><em>something useful.</em></h2>
+          <a className="contact-button" href={"mailto:"+PROFILE.email}>Say hello <ArrowUpRight size={18}/></a>
+          <div className="footer-bottom"><div><a href={PROFILE.github}>GitHub</a><a href={PROFILE.linkedin}>LinkedIn</a><a href={"mailto:"+PROFILE.email}>Email</a></div><span>© {new Date().getFullYear()} AJAY MUNIYA · BUILT WITH REACT & GSAP</span></div>
         </div>
-      </section>
-
-      <section className="section-wrap approach-section">
-        <SectionLabel n="04">HOW I THINK</SectionLabel>
-        <div className="approach-grid">
-          <div className="approach-item reveal"><span>01</span><Code2 size={22}/><h3>Build with clarity</h3><p>Start with the actual problem. Keep interfaces intuitive and code understandable.</p></div>
-          <div className="approach-item reveal"><span>02</span><Layers3 size={22}/><h3>Think in systems</h3><p>Connect frontend, backend, data and deployment into one coherent experience.</p></div>
-          <div className="approach-item reveal"><span>03</span><BrainCircuit size={22}/><h3>Stay curious</h3><p>Test assumptions, learn from evidence and use AI where it genuinely adds value.</p></div>
-        </div>
-      </section>
-
-      <section className="contact-section" id="contact">
-        <div className="section-wrap contact-inner">
-          <SectionLabel n="05">HAVE A GOOD PROBLEM?</SectionLabel>
-          <p className="eyebrow reveal">OPEN TO COLLABORATION & INTERESTING IDEAS</p>
-          <h2 className="reveal">Let's make<br/><em>something matter.</em></h2>
-          <a className="contact-button" href="mailto:ajaybhaimuniya@gmail.com">Start a conversation <ArrowUpRight size={18}/></a>
-          <div className="contact-bottom"><div className="social-links"><a href="https://github.com/Ajay230520" target="_blank" rel="noreferrer"><Github size={16}/> GitHub</a><a href="https://www.linkedin.com/in/ajay-muniya/" target="_blank" rel="noreferrer"><Linkedin size={16}/> LinkedIn</a><a href="mailto:ajaybhaimuniya@gmail.com"><Mail size={16}/> Email</a></div><span>© {new Date().getFullYear()} AJAY MUNIYA · MADE WITH INTENT</span></div>
-        </div>
-      </section>
+      </footer>
     </main>
   </div>;
 }
