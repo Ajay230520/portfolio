@@ -4,8 +4,10 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
+import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
+import { TextPlugin } from "gsap/TextPlugin";
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
+gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, ScrambleTextPlugin, TextPlugin);
 gsap.config({ nullTargetWarn: false });
 
 const USER = "Ajay230520";
@@ -136,7 +138,10 @@ export default function App() {
     gsap.set(q(".hero-copy > *"),{autoAlpha:0,y:28});
     const intro=gsap.timeline({delay:.25});
     intro.fromTo(q(".typed-command"),{autoAlpha:0},{autoAlpha:1,duration:.3*speed})
+      .to(q(".typed-command"),{text:{value:"build my portfolio from github.com/"+USER},duration:1.05*speed,ease:"none"},"<")
       .to(q(".boot-line"),{autoAlpha:1,y:0,stagger:.13*speed,duration:.28*speed,ease:"power2.out"})
+      .to(q(".boot-message"),{scrambleText:{text:(i,el)=>el.textContent,chars:"lowerCase",speed:1.2},duration:.42*speed,stagger:.08*speed},"<")
+      .to(q(".boot-status"),{text:"done",duration:.12*speed,stagger:.08*speed},"<+=.2")
       .to(q(".boot-progress"),{scaleX:1,duration:.5*speed,ease:"power3.inOut"},"<")
       .to(q(".boot-terminal"),{scale:.94,autoAlpha:0,duration:.35*speed,ease:"power2.in"},"+=.2")
       .to(q(".boot-top"),{yPercent:-100,duration:reduce ? 0.45 : 1,ease:"expo.inOut"},"-=.05")
@@ -254,6 +259,7 @@ export default function App() {
         gsap.from(split.chars,{rotationX:-100,yPercent:60,autoAlpha:0,transformOrigin:"50% 100%",stagger:.025,duration:.85,ease:"expo.out",
           scrollTrigger:{trigger:q(".contact-section")[0],start:"top 60%",once:true}});
       }
+      let buttonCleanup=()=>{};
       const button=q(".contact-button")[0];
       if(button&&!reduce){
         const moveX=gsap.quickTo(button,"x",{duration:.35,ease:"power3"});
@@ -261,10 +267,10 @@ export default function App() {
         const onMove=e=>{const r=button.getBoundingClientRect();moveX((e.clientX-r.left-r.width/2)*.28);moveY((e.clientY-r.top-r.height/2)*.28);};
         const onLeave=()=>{moveX(0);moveY(0);};
         button.addEventListener("pointermove",onMove);button.addEventListener("pointerleave",onLeave);
-        return ()=>{button.removeEventListener("pointermove",onMove);button.removeEventListener("pointerleave",onLeave);mm.revert();marqueeTrigger.kill();settle?.kill();loops.forEach(loop=>loop.kill());};
+        buttonCleanup=()=>{button.removeEventListener("pointermove",onMove);button.removeEventListener("pointerleave",onLeave);};
       }
       ScrollTrigger.refresh();
-      return ()=>{mm.revert();marqueeTrigger.kill();settle?.kill();loops.forEach(loop=>loop.kill());};
+      return ()=>{buttonCleanup();marqueeTrigger.kill();settle?.kill();loops.forEach(loop=>loop.kill());};
     });
     return ()=>mm.revert();
   },{scope:root,dependencies:[loading],revertOnUpdate:true});
@@ -346,10 +352,10 @@ export default function App() {
         <div className="terminal-bar"><i/><i/><i/><span>ajay@portfolio ~/main</span></div>
         <div className="terminal-body">
           <div className="terminal-prompt"><b>›</b> <span className="typed-command"/> <i className="terminal-cursor"/></div>
-          <div className="boot-line"><b>●</b> Connecting to public GitHub API <span>OK</span></div>
-          <div className="boot-line"><b>●</b> Loading profile and repositories <span>OK</span></div>
-          <div className="boot-line"><b>●</b> Preparing featured projects <span>OK</span></div>
-          <div className="boot-line"><b>●</b> Initialising GSAP timelines <span>OK</span></div>
+          <div className="boot-line"><b>●</b> <span className="boot-message">Connecting to public GitHub API</span> <span className="boot-status">OK</span></div>
+          <div className="boot-line"><b>●</b> <span className="boot-message">Loading profile and repositories</span> <span className="boot-status">OK</span></div>
+          <div className="boot-line"><b>●</b> <span className="boot-message">Preparing featured projects</span> <span className="boot-status">OK</span></div>
+          <div className="boot-line"><b>●</b> <span className="boot-message">Initialising GSAP timelines</span> <span className="boot-status">OK</span></div>
           <div className="boot-progress"><i/></div>
         </div>
       </div>
