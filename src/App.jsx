@@ -244,7 +244,7 @@ export default function App() {
 
     <main>
       <section className="hero-section">
-        <div className="hero-name" aria-label="Ajay Muniya">AJAY MUNIYA</div>
+        <div className="hero-name" aria-label="Ajay Muniya">Ajay Muniya</div>
         <div className="hero-copy">
           <div className="hero-topline"><span className="status-pulse"/> SOFTWARE ENGINEER <i/> AI & APPLIED RESEARCH</div>
           <h1 className="hero-headline"><span>Building with</span><em>curiosity.</em></h1>
