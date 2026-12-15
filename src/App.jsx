@@ -74,70 +74,6 @@ function usePortfolioData() {
   return data;
 }
 
-function ParticleHero({name, active}) {
-  const canvasRef = useRef(null);
-  const particlesRef = useRef([]);
-  const pointer = useRef({x:-9999,y:-9999});
-  const frame = useRef(0);
-
-  useEffect(()=>{
-    const canvas=canvasRef.current;
-    if(!canvas) return;
-    const ctx=canvas.getContext("2d");
-    let width=0,height=0,dpr=1,raf=0;
-    const build=()=>{
-      const rect=canvas.getBoundingClientRect();
-      width=rect.width; height=rect.height; dpr=Math.min(window.devicePixelRatio||1,2);
-      canvas.width=Math.floor(width*dpr); canvas.height=Math.floor(height*dpr);
-      ctx.setTransform(dpr,0,0,dpr,0,0);
-      const off=document.createElement("canvas"); off.width=Math.floor(width*dpr); off.height=Math.floor(height*dpr);
-      const o=off.getContext("2d"); o.scale(dpr,dpr); o.fillStyle="#fff"; o.textAlign="center"; o.textBaseline="middle";
-      const mobile=width<760;
-      const lines=mobile?["AJAY","MUNIYA"]:[name.toUpperCase()];
-      let size=mobile?Math.min(width*.24, height*.22):Math.min(width*.132,height*.25);
-      o.font=`700 ${size}px "Space Grotesk", sans-serif`;
-      const maxWidth=Math.max(...lines.map(t=>o.measureText(t).width));
-      if(maxWidth>width*.9){size*=width*.9/maxWidth;o.font=`700 ${size}px "Space Grotesk", sans-serif`;}
-      lines.forEach((line,i)=>o.fillText(line,width/2,height*.41+(i-(lines.length-1)/2)*size*1.03));
-      const pixels=o.getImageData(0,0,off.width,off.height).data;
-      const step=Math.max(3,Math.round(size/35));
-      const next=[];
-      const colors=["#8b6cff","#55ddff","#c6ff3d"];
-      for(let y=0;y<off.height;y+=step*dpr) for(let x=0;x<off.width;x+=step*dpr){
-        if(pixels[(y*off.width+x)*4+3]<150) continue;
-        const px=x/dpr,py=y/dpr,a=Math.random()*Math.PI*2,dist=Math.max(width,height)*(0.45+Math.random());
-        const old=particlesRef.current[next.length];
-        next.push({x:old?.x??Math.random()*width,y:old?.y??Math.random()*height,
-          tx:px,ty:py,sx:width/2+Math.cos(a)*dist,sy:height/2+Math.sin(a)*dist,
-          vx:0,vy:0,size:Math.max(1.5,step*.62),color:colors[Math.min(2,Math.floor(px/width*3))],phase:Math.random()*6.28});
-      }
-      particlesRef.current=next;
-    };
-    const draw=(time)=>{
-      ctx.clearRect(0,0,width,height);
-      const t=time*.001, mx=pointer.current.x,my=pointer.current.y;
-      particlesRef.current.forEach(p=>{
-        const fromX=p.sx+(p.tx-p.sx)*active,fromY=p.sy+(p.ty-p.sy)*active;
-        const tx=fromX+Math.sin(t*1.1+p.phase)*.7,ty=fromY+Math.cos(t*1.3+p.phase)*.7;
-        p.vx+=(tx-p.x)*.065;p.vy+=(ty-p.y)*.065;
-        const dx=p.x-mx,dy=p.y-my,d2=dx*dx+dy*dy;
-        if(d2<11000){const d=Math.sqrt(d2)||1,f=(1-d2/11000)*3.4;p.vx+=dx/d*f;p.vy+=dy/d*f;}
-        p.vx*=.82;p.vy*=.82;p.x+=p.vx;p.y+=p.vy;
-        ctx.fillStyle=p.color;ctx.globalAlpha=.92;ctx.fillRect(p.x,p.y,p.size,p.size);
-      });
-      ctx.globalAlpha=1;raf=requestAnimationFrame(draw);
-    };
-    const onPointer=e=>{const r=canvas.getBoundingClientRect();pointer.current={x:e.clientX-r.left,y:e.clientY-r.top};};
-    const onLeave=()=>pointer.current={x:-9999,y:-9999};
-    const resize=new ResizeObserver(build);resize.observe(canvas);
-    canvas.addEventListener("pointermove",onPointer);canvas.addEventListener("pointerleave",onLeave);
-    build();raf=requestAnimationFrame(draw);
-    return ()=>{cancelAnimationFrame(raf);resize.disconnect();canvas.removeEventListener("pointermove",onPointer);canvas.removeEventListener("pointerleave",onLeave);};
-  },[name,active]);
-
-  return <canvas ref={canvasRef} className="particle-canvas" aria-label={name}/>;
-}
-
 function SectionLabel({number,children}) {
   return <div className="section-label"><span>{number}</span><span>{children}</span><i/></div>;
 }
@@ -181,7 +117,6 @@ function ProjectCard({project,index,repoData}) {
 export default function App() {
   const root=useRef(null);
   const {loading,profile,repos,languages,error}=usePortfolioData();
-  const [heroActive,setHeroActive]=useState(0);
   const [mobileMenu,setMobileMenu]=useState(false);
   const sortedRepos=useMemo(()=>[...repos].sort((a,b)=>b.stargazers_count-a.stargazers_count),[repos]);
   const featured=useMemo(()=>{
@@ -198,6 +133,7 @@ export default function App() {
     gsap.set(q(".boot-line"), { autoAlpha: 0, y: 10 });
     gsap.set(q(".boot-progress"), { scaleX: 0, transformOrigin: "left center" });
     gsap.set(q(".hero-copy > *"), { autoAlpha: 0, y: 28 });
+    gsap.set(q(".hero-name"), { autoAlpha: 0, y: 45, filter: "blur(14px)", scale: 0.96 });
 
     const intro = gsap.timeline();
     intro
@@ -206,8 +142,10 @@ export default function App() {
       .to(q(".boot-progress"), { scaleX: 1, duration: 0.55 * speed, ease: "power3.inOut" }, "<")
       .to(q(".boot-screen"), {
         autoAlpha: 0, duration: 0.55 * speed, delay: 0.25 * speed,
-        onComplete: () => setHeroActive(1)
       })
+      .fromTo(q(".hero-name"), { autoAlpha: 0, y: 45, filter: "blur(14px)", scale: 0.96 }, {
+        autoAlpha: 1, y: 0, filter: "blur(0px)", scale: 1, duration: 1.15 * speed, ease: "power4.out"
+      }, "-=0.15")
       .to(q(".hero-copy > *"), {
         autoAlpha: 1, y: 0, stagger: 0.11 * speed, duration: 0.65 * speed, ease: "power3.out"
       }, "-=0.1");
@@ -277,7 +215,7 @@ export default function App() {
   return <div className="portfolio-app" ref={root} id="top">
     <div className="aurora-bg"><div className="aurora-blob blob-violet"/><div className="aurora-blob blob-cyan"/><div className="aurora-blob blob-lime"/></div>
     <div className="noise-layer"/>
-    <div className="boot-screen" aria-hidden={heroActive===1}>
+    <div className="boot-screen">
       <div className="boot-half boot-top"/><div className="boot-half boot-bottom"/>
       <div className="boot-terminal">
         <div className="terminal-bar"><i/><i/><i/><span>ajay@portfolio ~/main</span></div>
@@ -293,7 +231,7 @@ export default function App() {
     </div>
 
     <header className="top-nav">
-      <a className="brand-link" href="#top"><span className="brand-glyph">a.</span><span>AJAY MUNIYA</span></a>
+      <a className="brand-link" href="#top" aria-label="Back to top"><span className="brand-glyph">a.</span></a>
       <nav className={mobileMenu?"nav-items open":"nav-items"} aria-label="Main navigation">
         <a onClick={()=>setMobileMenu(false)} href="#work">Work</a><a onClick={()=>setMobileMenu(false)} href="#stack">Stack</a><a onClick={()=>setMobileMenu(false)} href="#about">About</a><a onClick={()=>setMobileMenu(false)} href="#contact">Contact</a>
       </nav>
@@ -303,7 +241,7 @@ export default function App() {
 
     <main>
       <section className="hero-section">
-        <ParticleHero name={PROFILE.name} active={heroActive}/>
+        <div className="hero-name" aria-label="Ajay Muniya">AJAY MUNIYA</div>
         <div className="hero-copy">
           <div className="hero-topline"><span className="status-pulse"/> SOFTWARE ENGINEER <i/> AI & APPLIED RESEARCH</div>
           <h1 className="hero-headline"><span>Building with</span><em>curiosity.</em></h1>
@@ -375,7 +313,7 @@ export default function App() {
           <div className="eyebrow">03 / ABOUT THE BUILDER</div>
           <div className="about-layout">
             <div className="about-copy"><h2 className="split-heading">Software is my craft.<br/><em>Curiosity is my compass.</em></h2>
-              <p>I'm Ajay Muniya, pursuing an M.Tech in Software Engineering at L.D. College of Engineering, Ahmedabad. I completed my B.Tech in Computer Science & Engineering at Parul University, Vadodara.</p>
+              <p>I am pursuing an M.Tech in Software Engineering at L.D. College of Engineering, Ahmedabad. I completed my B.Tech in Computer Science & Engineering at Parul University, Vadodara.</p>
               <p>I enjoy working across the stack: creating responsive interfaces, building APIs and data-backed products, and exploring how machine learning can help answer domain-specific questions.</p>
               <p>Outside product development, my current research explores groundwater-level anomaly prediction using hydrogeological context, spatiotemporal ML and explainable analysis.</p>
               <div className="about-socials"><a href={PROFILE.github} target="_blank" rel="noreferrer"><Github size={16}/> GitHub</a><a href={PROFILE.linkedin} target="_blank" rel="noreferrer"><Linkedin size={16}/> LinkedIn</a><a href={"mailto:"+PROFILE.email}><Mail size={16}/> Email</a></div>
@@ -395,7 +333,7 @@ export default function App() {
           <div className="contact-kicker"><Sparkles size={16}/> OPEN TO COLLABORATION & INTERESTING IDEAS</div>
           <h2 className="contact-title">Let's build<br/><em>something useful.</em></h2>
           <a className="contact-button" href={"mailto:"+PROFILE.email}>Say hello <ArrowUpRight size={18}/></a>
-          <div className="footer-bottom"><div><a href={PROFILE.github}>GitHub</a><a href={PROFILE.linkedin}>LinkedIn</a><a href={"mailto:"+PROFILE.email}>Email</a></div><span>© {new Date().getFullYear()} AJAY MUNIYA · BUILT WITH REACT & GSAP</span></div>
+          <div className="footer-bottom"><div><a href={PROFILE.github}>GitHub</a><a href={PROFILE.linkedin}>LinkedIn</a><a href={"mailto:"+PROFILE.email}>Email</a></div><span>© {new Date().getFullYear()} · BUILT WITH REACT & GSAP</span></div>
         </div>
       </footer>
     </main>
