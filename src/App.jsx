@@ -149,9 +149,12 @@ export default function App() {
       .to(q(".hero-copy > *"), {
         autoAlpha: 1, y: 0, stagger: 0.11 * speed, duration: 0.65 * speed, ease: "power3.out"
       }, "-=0.1");
-    if (!reduce) gsap.to(q(".aurora-blob"), {
-      x: 38, y: 28, scale: 1.12, duration: 8, repeat: -1,
+    gsap.to(q(".aurora-blob"), {
+      x: 38, y: 28, scale: 1.12, duration: reduce ? 14 : 8, repeat: -1,
       yoyo: true, ease: "sine.inOut", stagger: 1.1
+    });
+    if (!reduce) gsap.to(q(".hero-name"), {
+      y: -9, duration: 3.2, delay: 2.4, repeat: -1, yoyo: true, ease: "sine.inOut"
     });
     return () => intro.kill();
   }, { scope: root });
